@@ -222,6 +222,12 @@ async function loadPendingRedemptions(
   vaultAddress: string,
   wallet: string,
 ): Promise<PendingRedemption[]> {
+  const position = await readContract<{
+    has_pending_redemption: boolean;
+  }>(vaultAddress, "get_user_position", [addr(wallet)]);
+
+  if (!position.has_pending_redemption) return [];
+
   const [queue, nextRequestId] = await Promise.all([
     readContract<{
       pending_count: number;
