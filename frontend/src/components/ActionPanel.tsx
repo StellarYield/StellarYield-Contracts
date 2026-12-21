@@ -188,11 +188,13 @@ function DepositForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const [value, setValue] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -313,7 +315,7 @@ function DepositForm({
       <button
         className="btn btn-primary btn-block"
         onClick={submit}
-        disabled={tx.busy || vault.paused || !value}
+        disabled={tx.busy || vault.paused || !value || !networkMatch}
         aria-label={`Deposit ${vault.assetSymbol} into ${vault.name}`}
       >
         {tx.busy ? <Spinner /> : null}
@@ -328,11 +330,13 @@ function ClaimForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const pending = user?.pendingYield ?? 0n;
 
@@ -361,7 +365,7 @@ function ClaimForm({
             walletAddress,
           })
         }
-        disabled={tx.busy || pending <= 0n || vault.paused}
+        disabled={tx.busy || pending <= 0n || vault.paused || !networkMatch}
         aria-label={`Claim yield from ${vault.name}`}
       >
         {tx.busy ? <Spinner /> : null}
@@ -380,11 +384,13 @@ function RedeemForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const [value, setValue] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -415,7 +421,7 @@ function RedeemForm({
               walletAddress,
             })
           }
-          disabled={tx.busy || shares <= 0n}
+          disabled={tx.busy || shares <= 0n || !networkMatch}
           aria-label={`Claim refund from ${vault.name}`}
         >
           {tx.busy ? <Spinner /> : null}
@@ -519,7 +525,9 @@ function RedeemForm({
       <button
         className="btn btn-primary btn-block"
         onClick={submit}
-        disabled={tx.busy || shares <= 0n || vault.paused || !value}
+        disabled={
+          tx.busy || shares <= 0n || vault.paused || !value || !networkMatch
+        }
         aria-label={
           isMatured
             ? `Redeem ${vault.symbol} shares from ${vault.name}`

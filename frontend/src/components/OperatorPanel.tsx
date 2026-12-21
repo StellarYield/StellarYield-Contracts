@@ -5,6 +5,10 @@ import { useTransaction } from "../hooks/useTransaction";
 import { formatAmount, parseAmount } from "../lib/format";
 import { AmountInput, Card, MicroLabel, Notice, Spinner } from "./ui";
 import { TxStatus } from "./TxStatus";
+import {
+  NetworkMismatchWarning,
+  useNetworkMatch,
+} from "./NetworkMismatchWarning";
 
 const addr = (a: string) => Address.fromString(a).toScVal();
 const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
@@ -27,6 +31,7 @@ export function OperatorPanel({
   onRefresh: () => Promise<void>;
 }) {
   const tx = useTransaction(onRefresh);
+  const networkMatch = useNetworkMatch(walletAddress);
   const [yieldAmount, setYieldAmount] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
 
@@ -66,22 +71,28 @@ export function OperatorPanel({
           <span className="badge badge-neutral">Operator</span>
         </div>
 
+        <NetworkMismatchWarning walletAddress={walletAddress} />
+
         {vault.state === "Funding" ? (
           <div className="stack" style={{ gap: 12 }}>
             <p className="muted" style={{ fontSize: 14 }}>
-              Activating closes the funding round and moves the vault to Active, where
-              yield can be distributed. Requires the funding target to be met.
+              Activating closes the funding round and moves the vault to Active,
+              where yield can be distributed. Requires the funding target to be
+              met.
             </p>
             {!targetMet ? (
               <Notice tone="warn">
                 Funding target not met yet —{" "}
-                {formatAmount(vault.fundingTarget - vault.totalAssets, vault.assetDecimals)}{" "}
+                {formatAmount(
+                  vault.fundingTarget - vault.totalAssets,
+                  vault.assetDecimals,
+                )}{" "}
                 {vault.assetSymbol} still needed.
               </Notice>
             ) : null}
             <button
               className="btn btn-primary btn-block"
-              disabled={tx.busy || !targetMet}
+              disabled={tx.busy || !targetMet || !networkMatch}
               onClick={() =>
                 tx.run({
                   action: "Activate vault",
@@ -105,7 +116,8 @@ export function OperatorPanel({
                 <div className="row-between">
                   <MicroLabel>Distribute yield</MicroLabel>
                   <span className="faint" style={{ fontSize: 12 }}>
-                    Balance: {formatAmount(user.assetBalance, vault.assetDecimals)}{" "}
+                    Balance:{" "}
+                    {formatAmount(user.assetBalance, vault.assetDecimals)}{" "}
                     {vault.assetSymbol}
                   </span>
                 </div>
@@ -117,15 +129,20 @@ export function OperatorPanel({
                 />
               </div>
               <span className="faint" style={{ fontSize: 12 }}>
-                Transfers {vault.assetSymbol} from your wallet into the vault and opens
-                epoch {vault.currentEpoch + 1}. Every current shareholder can then claim
-                their pro-rata share.
+                Transfers {vault.assetSymbol} from your wallet into the vault
+                and opens epoch {vault.currentEpoch + 1}. Every current
+                shareholder can then claim their pro-rata share.
               </span>
               {inputError ? <Notice tone="danger">{inputError}</Notice> : null}
               <button
                 className="btn btn-primary btn-block"
                 onClick={distribute}
-                disabled={tx.busy || !yieldAmount || vault.totalSupply <= 0n}
+                disabled={
+                  tx.busy ||
+                  !yieldAmount ||
+                  vault.totalSupply <= 0n ||
+                  !networkMatch
+                }
               >
                 {tx.busy ? <Spinner /> : null}
                 {tx.busy ? "processing…" : "distribute yield"}
@@ -136,13 +153,14 @@ export function OperatorPanel({
 
             <div className="stack" style={{ gap: 12 }}>
               <p className="muted" style={{ fontSize: 14 }}>
-                Maturing the vault enables full redemptions. The contract requires the
-                maturity date to have passed.
+                Maturing the vault enables full redemptions. The contract
+                requires the maturity date to have passed.
               </p>
               {!maturityReached ? (
                 <Notice tone="info">
-                  Maturity is still in the future. For a demo, bring it forward first —
-                  this calls <span className="code">set_maturity_date</span> with the
+                  Maturity is still in the future. For a demo, bring it forward
+                  first — this calls{" "}
+                  <span className="code">set_maturity_date</span> with the
                   current time.
                 </Notice>
               ) : null}
@@ -150,7 +168,7 @@ export function OperatorPanel({
                 {!maturityReached ? (
                   <button
                     className="btn btn-soft"
-                    disabled={tx.busy}
+                    disabled={tx.busy || !networkMatch}
                     onClick={() =>
                       tx.run({
                         action: "Set maturity date",
@@ -169,7 +187,7 @@ export function OperatorPanel({
                 ) : null}
                 <button
                   className="btn btn-primary"
-                  disabled={tx.busy || !maturityReached}
+                  disabled={tx.busy || !maturityReached || !networkMatch}
                   onClick={() =>
                     tx.run({
                       action: "Mature vault",
@@ -196,13 +214,14 @@ export function OperatorPanel({
             </p>
             {vault.totalSupply > 0n ? (
               <Notice tone="info">
-                {formatAmount(vault.totalSupply, vault.shareDecimals)} {vault.symbol}{" "}
-                still outstanding — the vault cannot be closed yet.
+                {formatAmount(vault.totalSupply, vault.shareDecimals)}{" "}
+                {vault.symbol} still outstanding — the vault cannot be closed
+                yet.
               </Notice>
             ) : null}
             <button
               className="btn btn-primary btn-block"
-              disabled={tx.busy || vault.totalSupply > 0n}
+              disabled={tx.busy || vault.totalSupply > 0n || !networkMatch}
               onClick={() =>
                 tx.run({
                   action: "Close vault",
@@ -220,7 +239,9 @@ export function OperatorPanel({
         ) : null}
 
         {vault.state === "Closed" || vault.state === "Cancelled" ? (
-          <Notice>This vault is in a terminal state. No operator actions remain.</Notice>
+          <Notice>
+            This vault is in a terminal state. No operator actions remain.
+          </Notice>
         ) : null}
 
         <TxStatus state={tx.state} onDismiss={tx.reset} />
