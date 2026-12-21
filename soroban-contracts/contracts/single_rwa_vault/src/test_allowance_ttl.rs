@@ -168,3 +168,278 @@ fn test_allowance_persistence_vs_balance_consistency() {
     // Allowance should still be accessible (even if 0, this proves storage wasn't archived)
     let _final_allowance = ctx.vault().allowance(&user, &spender);
 }
+
+#[test]
+fn test_multiple_allowances_ttl_bumped_independently() {
+    let ctx = setup();
+
+    let owner = Address::generate(&ctx.env);
+    let spender1 = Address::generate(&ctx.env);
+    let spender2 = Address::generate(&ctx.env);
+    let spender3 = Address::generate(&ctx.env);
+
+    // Grant KYC approval to owner
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&owner);
+
+    // Mint shares to owner
+    let shares = 3000000_i128; // 3 USDC (6 decimals)
+    mint_usdc(&ctx.env, &ctx.asset_id, &owner, shares);
+    ctx.vault().deposit(&owner, &shares, &owner);
+
+    // Set up multiple allowances with different expiration times
+    let allowance1 = 500000_i128;
+    let allowance2 = 700000_i128;
+    let allowance3 = 300000_i128;
+    let expiration1 = ctx.env.ledger().sequence() + 500;
+    let expiration2 = ctx.env.ledger().sequence() + 1000;
+    let expiration3 = ctx.env.ledger().sequence() + 1500;
+
+    ctx.vault()
+        .approve(&owner, &spender1, &allowance1, &expiration1);
+    ctx.vault()
+        .approve(&owner, &spender2, &allowance2, &expiration2);
+    ctx.vault()
+        .approve(&owner, &spender3, &allowance3, &expiration3);
+
+    // Verify all allowances exist
+    assert_eq!(ctx.vault().allowance(&owner, &spender1), allowance1);
+    assert_eq!(ctx.vault().allowance(&owner, &spender2), allowance2);
+    assert_eq!(ctx.vault().allowance(&owner, &spender3), allowance3);
+
+    // Simulate time passage and check each allowance independently
+    for i in 0..100 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+
+        // Check different allowances at different intervals
+        if i % 3 == 0 {
+            let _ = ctx.vault().allowance(&owner, &spender1);
+        }
+        if i % 5 == 0 {
+            let _ = ctx.vault().allowance(&owner, &spender2);
+        }
+        if i % 7 == 0 {
+            let _ = ctx.vault().allowance(&owner, &spender3);
+        }
+    }
+
+    // All allowances should still be accessible (TTL bumped independently)
+    assert!(ctx.vault().allowance(&owner, &spender1) >= 0);
+    assert!(ctx.vault().allowance(&owner, &spender2) >= 0);
+    assert!(ctx.vault().allowance(&owner, &spender3) >= 0);
+}
+
+#[test]
+fn test_allowance_ttl_after_full_consumption() {
+    let ctx = setup();
+
+    let owner = Address::generate(&ctx.env);
+    let spender = Address::generate(&ctx.env);
+    let recipient = Address::generate(&ctx.env);
+
+    // Grant KYC approvals
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&owner);
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&recipient);
+
+    // Mint shares to owner
+    let shares = 1000000_i128; // 1 USDC (6 decimals)
+    mint_usdc(&ctx.env, &ctx.asset_id, &owner, shares);
+    ctx.vault().deposit(&owner, &shares, &owner);
+
+    // Set up allowance
+    let allowance_amount = 100000_i128; // 0.1 USDC
+    let expiration_ledger = ctx.env.ledger().sequence() + 1000;
+
+    ctx.vault()
+        .approve(&owner, &spender, &allowance_amount, &expiration_ledger);
+
+    // Verify initial allowance
+    assert_eq!(ctx.vault().allowance(&owner, &spender), allowance_amount);
+
+    // Fully consume the allowance
+    ctx.vault()
+        .transfer_from(&spender, &owner, &recipient, &allowance_amount);
+
+    // Allowance should now be 0
+    assert_eq!(ctx.vault().allowance(&owner, &spender), 0);
+
+    // Advance many ledgers and verify the allowance entry still exists (returns 0)
+    for _ in 0..150 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+
+        // Should not panic, indicating storage entry persists
+        assert_eq!(ctx.vault().allowance(&owner, &spender), 0);
+    }
+
+    // Re-approve with same spender should work
+    ctx.vault()
+        .approve(&owner, &spender, &50000_i128, &expiration_ledger);
+    assert_eq!(ctx.vault().allowance(&owner, &spender), 50000_i128);
+}
+
+#[test]
+fn test_allowance_ttl_with_repeated_approvals() {
+    let ctx = setup();
+
+    let owner = Address::generate(&ctx.env);
+    let spender = Address::generate(&ctx.env);
+
+    // Grant KYC approval to owner
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&owner);
+
+    // Mint shares to owner
+    let shares = 2000000_i128; // 2 USDC (6 decimals)
+    mint_usdc(&ctx.env, &ctx.asset_id, &owner, shares);
+    ctx.vault().deposit(&owner, &shares, &owner);
+
+    let base_expiration = ctx.env.ledger().sequence() + 1000;
+
+    // Approve multiple times with increasing amounts
+    for i in 1..=10 {
+        let allowance_amount = 100000_i128 * i;
+        ctx.vault()
+            .approve(&owner, &spender, &allowance_amount, &base_expiration);
+
+        // Verify the new allowance
+        assert_eq!(ctx.vault().allowance(&owner, &spender), allowance_amount);
+
+        // Advance ledgers
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 50);
+    }
+
+    // After many approvals, allowance should still be accessible
+    assert!(ctx.vault().allowance(&owner, &spender) > 0);
+
+    // Continue advancing ledgers
+    for _ in 0..100 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+
+        // TTL should be maintained through repeated reads
+        let _ = ctx.vault().allowance(&owner, &spender);
+    }
+
+    // Final check - storage should still be accessible
+    assert!(ctx.vault().allowance(&owner, &spender) > 0);
+}
+
+#[test]
+fn test_allowance_ttl_zero_allowance_edge_case() {
+    let ctx = setup();
+
+    let owner = Address::generate(&ctx.env);
+    let spender = Address::generate(&ctx.env);
+
+    // Grant KYC approval to owner
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&owner);
+
+    // Mint shares to owner
+    let shares = 1000000_i128; // 1 USDC (6 decimals)
+    mint_usdc(&ctx.env, &ctx.asset_id, &owner, shares);
+    ctx.vault().deposit(&owner, &shares, &owner);
+
+    // Approve with zero amount (edge case)
+    let expiration_ledger = ctx.env.ledger().sequence() + 500;
+    ctx.vault()
+        .approve(&owner, &spender, &0_i128, &expiration_ledger);
+
+    // Verify zero allowance
+    assert_eq!(ctx.vault().allowance(&owner, &spender), 0);
+
+    // Advance ledgers and verify zero allowance persists
+    for _ in 0..100 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+
+        // Should not panic and return 0
+        assert_eq!(ctx.vault().allowance(&owner, &spender), 0);
+    }
+
+    // Update to non-zero allowance
+    ctx.vault()
+        .approve(&owner, &spender, &200000_i128, &expiration_ledger);
+    assert_eq!(ctx.vault().allowance(&owner, &spender), 200000_i128);
+
+    // Advance more ledgers
+    for _ in 0..50 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+        assert_eq!(ctx.vault().allowance(&owner, &spender), 200000_i128);
+    }
+}
+
+#[test]
+fn test_allowance_ttl_with_mixed_operations() {
+    let ctx = setup();
+
+    let owner = Address::generate(&ctx.env);
+    let spender = Address::generate(&ctx.env);
+    let recipient = Address::generate(&ctx.env);
+
+    // Grant KYC approvals
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&owner);
+    crate::test_helpers::MockZkmeClient::new(&ctx.env, &ctx.kyc_id).approve_user(&recipient);
+
+    // Mint shares to owner
+    let shares = 5000000_i128; // 5 USDC (6 decimals)
+    mint_usdc(&ctx.env, &ctx.asset_id, &owner, shares);
+    ctx.vault().deposit(&owner, &shares, &owner);
+
+    // Set up allowance
+    let initial_allowance = 1000000_i128; // 1 USDC
+    let expiration_ledger = ctx.env.ledger().sequence() + 2000;
+
+    ctx.vault()
+        .approve(&owner, &spender, &initial_allowance, &expiration_ledger);
+
+    // Mix of operations: reads, writes, transfers
+    for i in 0..50 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 20);
+
+        // Read allowance
+        let current_allowance = ctx.vault().allowance(&owner, &spender);
+
+        // Perform different operations based on iteration
+        if i % 10 == 0 && current_allowance > 10000 {
+            // Transfer using allowance
+            ctx.vault()
+                .transfer_from(&spender, &owner, &recipient, &10000_i128);
+        } else if i % 15 == 0 {
+            // Update allowance
+            let new_allowance = current_allowance + 50000_i128;
+            ctx.vault()
+                .approve(&owner, &spender, &new_allowance, &expiration_ledger);
+        }
+
+        // Check balance consistency
+        let owner_balance = ctx.vault().balance(&owner);
+        assert!(owner_balance >= 0);
+    }
+
+    // After mixed operations, allowance should still be accessible
+    let final_allowance = ctx.vault().allowance(&owner, &spender);
+    assert!(final_allowance >= 0);
+
+    // Continue reading after mixed operations
+    for _ in 0..100 {
+        ctx.env
+            .ledger()
+            .set_sequence_number(ctx.env.ledger().sequence() + 10);
+
+        // TTL should remain bumped
+        let _ = ctx.vault().allowance(&owner, &spender);
+    }
+
+    // Final verification - storage should not be archived
+    let _ = ctx.vault().allowance(&owner, &spender);
+}

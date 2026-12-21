@@ -1070,26 +1070,6 @@ fn test_next_redemption_request_id_monotonic_across_mixed_operations() {
     // and next_redemption_request_id is now 6
     assert_eq!(vault.next_redemption_request_id(), 6u32);
 }
-    // After this: user's live balance = 0 (shares are in escrow).
-    let _ = v.request_early_redemption(&ctx.user, &shares);
-    assert_eq!(v.balance(&ctx.user), 0, "user live balance must be zero");
-
-    // Yield distributed AFTER the user's balance is zero — no snapshot exists
-    // at epoch 1 for this user, so the fallback to live balance (0) gives 0 yield.
-    let yield_amount = 100_000i128;
-    mint_usdc(&ctx.env, &ctx.asset_id, &ctx.operator, yield_amount);
-    v.distribute_yield(&ctx.operator, &yield_amount);
-
-    // Verify: user has no pending yield for epoch 1.
-    assert_eq!(
-        v.pending_yield(&ctx.user),
-        0,
-        "user must have no pending yield"
-    );
-
-    // Must panic with NoYieldToClaim (#9).
-    v.claim_yield(&ctx.user);
-}
 
 /// Blacklisted address cannot redeem shares.
 #[test]

@@ -8,7 +8,7 @@
 
 extern crate std;
 
-use soroban_sdk::{testutils::Address as _, Bytes};
+use soroban_sdk::{testutils::{Address as _, Ledger}, Bytes};
 
 use crate::test_helpers::setup;
 use crate::types::ActionType;
