@@ -34,6 +34,7 @@ CONTRACT_DIR="$REPO_ROOT/soroban-contracts"
 ENV_FILE="$CONTRACT_DIR/.env.demo"
 FRONTEND_ENV="$REPO_ROOT/frontend/.env"
 
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/common.sh"
 
 NETWORK="${NETWORK:-testnet}"
