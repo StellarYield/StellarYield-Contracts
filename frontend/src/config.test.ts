@@ -23,6 +23,20 @@ describe("parseExtraVaults", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("VITE_EXTRA_VAULTS"));
   });
 
+  it("uses Stellar StrKey checksum validation by default", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const validContract =
+      "CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA";
+    const invalidContract = "C" + "A".repeat(55);
+
+    expect(parseExtraVaults(`${validContract},${invalidContract}`)).toEqual([
+      validContract,
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining(invalidContract),
+    );
+  });
+
   it("ignores blank entries without warning", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
