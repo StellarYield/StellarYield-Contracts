@@ -33,6 +33,7 @@ WASM_DIR="$REPO_ROOT/target/wasm32v1-none/release"
 VAULT_WASM="$WASM_DIR/single_rwa_vault.wasm"
 FACTORY_WASM="$WASM_DIR/vault_factory.wasm"
 
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/common.sh"
 
 NETWORK="${NETWORK:-testnet}"
@@ -67,6 +68,8 @@ Example:
 EOF
 }
 
+# NON_INTERACTIVE is read by prompt() in the sourced helper.
+# shellcheck disable=SC2034
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
@@ -84,6 +87,7 @@ done
 command -v stellar >/dev/null 2>&1 || die "'stellar' CLI not found. Install with: cargo install --locked stellar-cli"
 
 # Load previously saved environment if it exists
+# shellcheck disable=SC1090
 [[ -f "$ENV_FILE" ]] && source "$ENV_FILE" && info "Loaded existing config from $ENV_FILE"
 
 # ---------------------------------------------------------------------------

@@ -125,13 +125,12 @@ Registry and deployment factory for vault instances:
 
 | Storage Tier | Usage | Rationale |
 |--------------|-------|-----------|
-| **Instance** | Global config, vault state, epoch counters, operator registry | Must never be archived while contract is live |
-| **Persistent** | Per-user balances, allowances, yield claim flags, share snapshots | Long-term user data that must survive archival |
-| **Temporary** | None in this contract | All data is permanent for financial integrity |
+| **Instance** | Global config, vault state, epoch counters, operator registry | Explicitly extended by the contracts; restore the instance if it is archived |
+| **Persistent** | Per-user balances, allowances, yield claim flags, share snapshots | Long-lived entries can still be archived when their TTL expires |
+| **Temporary** | None in this contract | No application data uses temporary storage |
 
-**TTL Constants** (assuming ~5-second ledger close times):
-- `INSTANCE_LIFETIME_THRESHOLD`: ~30 days
-- `BALANCE_LIFETIME_THRESHOLD`: ~60 days
+See [`docs/storage-ttl.md`](docs/storage-ttl.md) for the exact TTL thresholds,
+extension targets, archival behavior, and restoration procedure.
 
 ### Yield Distribution Model
 

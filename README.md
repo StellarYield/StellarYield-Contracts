@@ -107,6 +107,14 @@ stellar contract invoke --id <FACTORY> --source-account <KEY> --network testnet 
   -- get_single_rwa_vaults
 ```
 
+For a read-only status summary of a vault:
+
+```bash
+./scripts/vault-status.sh <VAULT_CONTRACT_ID>
+```
+
+The script simulates each getter and does not submit a transaction.
+
 ## Security posture
 
 The contracts implement role-based access control, a timelock on critical admin
@@ -129,6 +137,8 @@ and [`SECURITY.md`](SECURITY.md).
 - [`THREAT_MODEL.md`](THREAT_MODEL.md) — trust assumptions and attack surface
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — development workflow
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — common failures
+- [`docs/storage-ttl.md`](docs/storage-ttl.md) — storage TTLs and restoring archived entries
+- [`docs/transfer-restrictions.md`](docs/transfer-restrictions.md) — share transfer rules
 
 ## License
 

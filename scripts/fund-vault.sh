@@ -35,6 +35,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTRACT_DIR="$SCRIPT_DIR/../soroban-contracts"
 ENV_FILE="$CONTRACT_DIR/.env.testnet"
 
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/common.sh"
 
 NETWORK="${NETWORK:-testnet}"
@@ -70,6 +71,8 @@ Example:
 EOF
 }
 
+# NON_INTERACTIVE is read by prompt() in the sourced helper.
+# shellcheck disable=SC2034
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
@@ -86,6 +89,7 @@ done
 command -v stellar >/dev/null 2>&1 || die "'stellar' CLI not found. Install with: cargo install --locked stellar-cli"
 
 # Load previously saved deployment environment
+# shellcheck disable=SC1090
 [[ -f "$ENV_FILE" ]] && source "$ENV_FILE" && info "Loaded config from $ENV_FILE"
 
 # ---------------------------------------------------------------------------

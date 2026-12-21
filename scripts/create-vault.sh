@@ -32,6 +32,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONTRACT_DIR="$SCRIPT_DIR/../soroban-contracts"
 ENV_FILE="$CONTRACT_DIR/.env.testnet"
 
+# shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib/common.sh"
 
 NETWORK="${NETWORK:-testnet}"
@@ -78,6 +79,8 @@ Example:
 EOF
 }
 
+# NON_INTERACTIVE is read by prompt() in the sourced helper.
+# shellcheck disable=SC2034
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
@@ -94,6 +97,7 @@ done
 command -v stellar >/dev/null 2>&1 || die "'stellar' CLI not found. Install with: cargo install --locked stellar-cli"
 
 # Load previously saved deployment environment
+# shellcheck disable=SC1090
 [[ -f "$ENV_FILE" ]] && source "$ENV_FILE" && info "Loaded config from $ENV_FILE"
 
 # ---------------------------------------------------------------------------
@@ -135,6 +139,8 @@ validate_positive_i128() {
     if [[ "$value" == "0" ]] || [[ "$value" =~ ^- ]]; then
         die "Invalid $var_name '$value': must be greater than zero."
     fi
+    # Equal-length nonnegative decimal strings need lexical comparison to avoid integer overflow.
+    # shellcheck disable=SC2071
     if (( ${#value} > ${#I128_MAX} )) ||
        { (( ${#value} == ${#I128_MAX} )) && [[ "$value" > "$I128_MAX" ]]; }; then
         die "Invalid $var_name '$value': exceeds the i128 maximum ($I128_MAX)."
@@ -159,6 +165,7 @@ info "RWA:            $RWA_NAME ($RWA_SYMBOL)"
 info "Document URI:   $RWA_DOCUMENT_URI"
 info "Maturity date:  $MATURITY_DATE  ($(date -d "@$MATURITY_DATE" '+%Y-%m-%d' 2>/dev/null || date -r "$MATURITY_DATE" '+%Y-%m-%d' 2>/dev/null || echo 'date conversion unavailable'))"
 info "Funding target: $FUNDING_TARGET stroops"
+# shellcheck disable=SC2153
 info "Max deposit:    $MAX_DEPOSIT stroops (0 = unlimited)"
 info "Exit fee:       ${EXIT_FEE_BPS} bps"
 echo ""
