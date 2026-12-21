@@ -8,6 +8,7 @@ import { TxStatus } from "./TxStatus";
 
 const addr = (a: string) => Address.fromString(a).toScVal();
 const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
+const u32 = (v: number) => nativeToScVal(v, { type: "u32" });
 
 type Tab = "deposit" | "claim" | "redeem";
 
@@ -346,6 +347,7 @@ function RedeemForm({
   const [value, setValue] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const shares = user?.shareBalance ?? 0n;
+  const pendingRedemptions = user?.pendingRedemptions ?? [];
 
   // Cancelled vaults refund the full balance in one call — no amount to choose.
   if (vault.state === "Cancelled") {
@@ -418,6 +420,41 @@ function RedeemForm({
 
   return (
     <div className="stack" style={{ gap: 16 }}>
+      {pendingRedemptions.length > 0 ? (
+        <div className="card-sunken stack" style={{ gap: 12 }}>
+          <MicroLabel>Open early redemption requests</MicroLabel>
+          {pendingRedemptions.map((request) => (
+            <div key={request.requestId} className="stack" style={{ gap: 8 }}>
+              <div className="row-between">
+                <strong className="mono">
+                  {formatAmount(request.shares, vault.shareDecimals)} {vault.symbol}
+                </strong>
+                <span className="faint" style={{ fontSize: 12 }}>
+                  {request.status} · #{request.requestId}
+                </span>
+              </div>
+              <button
+                className="btn btn-secondary btn-block"
+                onClick={() =>
+                  tx.run({
+                    action: "Cancel early redemption request",
+                    contractId: vault.address,
+                    method: "cancel_early_redemption",
+                    args: [addr(walletAddress), u32(request.requestId)],
+                    walletAddress,
+                  })
+                }
+                disabled={tx.busy}
+                aria-label={`Cancel early redemption request ${request.requestId}`}
+              >
+                {tx.busy ? <Spinner /> : null}
+                {tx.busy ? "processing…" : "cancel request"}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {isMatured ? (
         <Notice tone="accent">
           The vault has matured. Redeeming burns shares and returns principal plus any
