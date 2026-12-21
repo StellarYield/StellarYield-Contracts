@@ -1,4 +1,4 @@
-import { Networks } from "@stellar/stellar-sdk";
+import { Networks, StrKey } from "@stellar/stellar-sdk";
 
 export type NetworkName = "testnet" | "futurenet" | "public" | "local";
 
@@ -26,11 +26,32 @@ if (!(network in NETWORK_PASSPHRASES)) {
   );
 }
 
+/** Parse and validate comma-separated vault contract IDs from the build environment. */
+export function parseExtraVaults(
+  value: string,
+  isValidContract: (address: string) => boolean = StrKey.isValidContract,
+): string[] {
+  const valid: string[] = [];
+
+  for (const rawEntry of value.split(",")) {
+    const address = rawEntry.trim();
+    if (!address) continue;
+
+    if (!isValidContract(address)) {
+      console.warn(
+        `Skipping invalid VITE_EXTRA_VAULTS entry "${address}": expected a valid Stellar contract ID (C...)`,
+      );
+      continue;
+    }
+
+    valid.push(address);
+  }
+
+  return valid;
+}
+
 /** Vault contract IDs pinned via env, shown alongside the factory registry. */
-const extraVaults = (import.meta.env.VITE_EXTRA_VAULTS ?? "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const extraVaults = parseExtraVaults(import.meta.env.VITE_EXTRA_VAULTS ?? "");
 
 export const config = {
   network,
