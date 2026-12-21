@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Address, nativeToScVal } from "@stellar/stellar-sdk";
-import type { VaultData, UserData } from "../hooks/useVaultData";
+import type { PendingRedemption, VaultData, UserData } from "../hooks/useVaultData";
 import { useTransaction } from "../hooks/useTransaction";
 import { formatAmount, formatBps, parseAmount, shortAddress } from "../lib/format";
 import { AmountInput, Card, MicroLabel, Notice, Spinner } from "./ui";
@@ -333,6 +333,55 @@ function ClaimForm({
   );
 }
 
+function PendingRedemptionList({
+  requests,
+  vault,
+  walletAddress,
+  tx,
+}: {
+  requests: PendingRedemption[];
+  vault: VaultData;
+  walletAddress: string;
+  tx: TxHandle;
+}) {
+  if (requests.length === 0) return null;
+
+  return (
+    <div className="card-sunken stack" style={{ gap: 12 }}>
+      <MicroLabel>Open early redemption requests</MicroLabel>
+      {requests.map((request) => (
+        <div key={request.requestId} className="stack" style={{ gap: 8 }}>
+          <div className="row-between">
+            <strong className="mono">
+              {formatAmount(request.shares, vault.shareDecimals)} {vault.symbol}
+            </strong>
+            <span className="faint" style={{ fontSize: 12 }}>
+              {request.status} · #{request.requestId}
+            </span>
+          </div>
+          <button
+            className="btn btn-soft btn-block"
+            onClick={() =>
+              tx.run({
+                action: "Cancel early redemption request",
+                contractId: vault.address,
+                method: "cancel_early_redemption",
+                args: [addr(walletAddress), u32(request.requestId)],
+                walletAddress,
+              })
+            }
+            disabled={tx.busy}
+            aria-label={`Cancel early redemption request ${request.requestId}`}
+          >
+            {tx.busy ? <Spinner /> : null}
+            {tx.busy ? "processing…" : "cancel request"}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function RedeemForm({
   vault,
   user,
@@ -353,6 +402,12 @@ function RedeemForm({
   if (vault.state === "Cancelled") {
     return (
       <div className="stack" style={{ gap: 16 }}>
+        <PendingRedemptionList
+          requests={pendingRedemptions}
+          vault={vault}
+          walletAddress={walletAddress}
+          tx={tx}
+        />
         <Notice tone="warn">
           This funding round was cancelled. Refund returns your full deposit and burns
           your shares.
@@ -420,40 +475,12 @@ function RedeemForm({
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      {pendingRedemptions.length > 0 ? (
-        <div className="card-sunken stack" style={{ gap: 12 }}>
-          <MicroLabel>Open early redemption requests</MicroLabel>
-          {pendingRedemptions.map((request) => (
-            <div key={request.requestId} className="stack" style={{ gap: 8 }}>
-              <div className="row-between">
-                <strong className="mono">
-                  {formatAmount(request.shares, vault.shareDecimals)} {vault.symbol}
-                </strong>
-                <span className="faint" style={{ fontSize: 12 }}>
-                  {request.status} · #{request.requestId}
-                </span>
-              </div>
-              <button
-                className="btn btn-secondary btn-block"
-                onClick={() =>
-                  tx.run({
-                    action: "Cancel early redemption request",
-                    contractId: vault.address,
-                    method: "cancel_early_redemption",
-                    args: [addr(walletAddress), u32(request.requestId)],
-                    walletAddress,
-                  })
-                }
-                disabled={tx.busy}
-                aria-label={`Cancel early redemption request ${request.requestId}`}
-              >
-                {tx.busy ? <Spinner /> : null}
-                {tx.busy ? "processing…" : "cancel request"}
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <PendingRedemptionList
+        requests={pendingRedemptions}
+        vault={vault}
+        walletAddress={walletAddress}
+        tx={tx}
+      />
 
       {isMatured ? (
         <Notice tone="accent">
