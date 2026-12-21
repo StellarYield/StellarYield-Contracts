@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { VaultState } from "@stellaryield/sdk";
-import { Address } from "@stellar/stellar-sdk";
+import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import { describeError } from "../lib/errors";
 import { readContract } from "../lib/soroban";
 import { parseEnum } from "../lib/scval";
@@ -39,6 +39,12 @@ export interface VaultData {
   expectedApy: number;
 }
 
+export interface PendingRedemption {
+  requestId: number;
+  shares: bigint;
+  status: string;
+}
+
 export interface UserData {
   shareBalance: bigint;
   pendingYield: bigint;
@@ -50,6 +56,7 @@ export interface UserData {
   assetTrustlineMissing: boolean;
   isOperator: boolean;
   maxDeposit: bigint;
+  pendingRedemptions: PendingRedemption[];
 }
 
 const addr = (a: string) => Address.fromString(a).toScVal();
@@ -195,6 +202,8 @@ async function loadUser(
     readContract<bigint>(vaultAddress, "max_deposit", [addr(wallet)]),
   ]);
 
+  const pendingRedemptions = await loadPendingRedemptions(vaultAddress, wallet);
+
   return {
     shareBalance: overview.share_balance,
     pendingYield: overview.pending_yield,
@@ -205,5 +214,55 @@ async function loadUser(
     assetTrustlineMissing: assetBalanceResult.trustlineMissing,
     isOperator,
     maxDeposit,
+    pendingRedemptions,
   };
+}
+
+async function loadPendingRedemptions(
+  vaultAddress: string,
+  wallet: string,
+): Promise<PendingRedemption[]> {
+  const [queue, nextRequestId] = await Promise.all([
+    readContract<{
+      pending_count: number;
+      oldest_request_id: number;
+    }>(vaultAddress, "get_redemption_queue_summary"),
+    readContract<number>(vaultAddress, "next_redemption_request_id"),
+  ]);
+
+  if (queue.pending_count === 0 || queue.oldest_request_id === 0) return [];
+
+  // The contract exposes request-by-ID and queue summary views, but no
+  // user-filtered pending-request view. Start at the oldest live request so
+  // settled historical IDs are not fetched again.
+  const requestIds = Array.from(
+    { length: Math.max(0, nextRequestId - queue.oldest_request_id) },
+    (_, index) => queue.oldest_request_id + index,
+  );
+
+  const requests = await Promise.all(
+    requestIds.map(async (requestId) => {
+      const request = await readContract<{
+        user: string;
+        shares: bigint;
+        processed: boolean;
+        status: unknown;
+      }>(vaultAddress, "redemption_request", [nativeToScVal(requestId, { type: "u32" })]);
+
+      return {
+        requestId,
+        shares: request.shares,
+        status: parseEnum<string>(request.status),
+        user: request.user,
+        processed: request.processed,
+      };
+    }),
+  );
+
+  return requests
+    .filter(
+      (request) =>
+        request.user === wallet && !request.processed && request.status === "Pending",
+    )
+    .map(({ requestId, shares, status }) => ({ requestId, shares, status }));
 }
