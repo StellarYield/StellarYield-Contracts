@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getAddress,
   isConnected,
@@ -25,28 +25,50 @@ export function useWallet(): WalletState {
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [available, setAvailable] = useState(true);
+  const manuallyDisconnected = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    let checking = false;
 
-    (async () => {
+    const syncAccount = async () => {
+      if (cancelled || checking || manuallyDisconnected.current) return;
+      checking = true;
+
       try {
         const connected = await isConnected();
         if (cancelled) return;
+
         if (connected.error || !connected.isConnected) {
           setAvailable(false);
+          setAddress(null);
           return;
         }
+
+        setAvailable(true);
         const result = await getAddress();
         if (cancelled) return;
-        if (!result.error && result.address) setAddress(result.address);
+
+        // getAddress reads Freighter's currently selected, already-authorised
+        // account. Polling it keeps the UI in sync even in API versions that
+        // do not expose an account-change subscription.
+        setAddress(!result.error && result.address ? result.address : null);
       } catch {
-        if (!cancelled) setAvailable(false);
+        if (!cancelled) {
+          setAvailable(false);
+          setAddress(null);
+        }
+      } finally {
+        checking = false;
       }
-    })();
+    };
+
+    void syncAccount();
+    const interval = window.setInterval(() => void syncAccount(), 2_000);
 
     return () => {
       cancelled = true;
+      window.clearInterval(interval);
     };
   }, []);
 
@@ -54,10 +76,12 @@ export function useWallet(): WalletState {
     setConnecting(true);
     setError(null);
     try {
+      manuallyDisconnected.current = false;
       await setAllowed();
       const result = await requestAccess();
       if (result.error) throw new Error(String(result.error));
       setAddress(result.address);
+      setAvailable(true);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -65,7 +89,10 @@ export function useWallet(): WalletState {
     }
   }, []);
 
-  const disconnect = useCallback(() => setAddress(null), []);
+  const disconnect = useCallback(() => {
+    manuallyDisconnected.current = true;
+    setAddress(null);
+  }, []);
 
   return { address, connecting, error, available, connect, disconnect };
 }
