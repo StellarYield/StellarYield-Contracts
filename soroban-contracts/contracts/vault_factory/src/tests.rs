@@ -921,6 +921,26 @@ fn test_view_functions_non_existent_vault() {
     }
 }
 
+#[test]
+fn test_set_vault_status_unregistered_vault_returns_typed_error_without_event() {
+    let e = Env::default();
+    e.mock_all_auths();
+
+    let (factory_id, admin) = setup_factory(&e);
+    let client = VaultFactoryClient::new(&e, &factory_id);
+    let unregistered_vault = Address::generate(&e);
+
+    let result = client.try_set_vault_status(&admin, &unregistered_vault, &false);
+
+    assert_eq!(
+        result,
+        Err(Ok(soroban_sdk::Error::from_contract_error(
+            crate::errors::Error::VaultNotFound as u32
+        )))
+    );
+    assert!(e.events().all().is_empty());
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // #214 — Forward-looking: mixed vault types (SingleRwa + Aggregator)
 //
