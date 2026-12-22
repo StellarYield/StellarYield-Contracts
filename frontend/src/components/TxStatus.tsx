@@ -5,22 +5,35 @@ import { Notice, Spinner } from "./ui";
 const EXPLORERS: Record<string, string> = {
   testnet: "https://stellar.expert/explorer/testnet/tx",
   public: "https://stellar.expert/explorer/public/tx",
+  futurenet: "https://stellar.expert/explorer/futurenet/tx",
 };
 
 /**
  * Renders the current state of a write transaction: in-flight stage, the
  * contract's error message, or a confirmation with an explorer link.
  */
-export function TxStatus({ state, onDismiss }: { state: TxState; onDismiss: () => void }) {
+export function TxStatus({
+  state,
+  onDismiss,
+}: {
+  state: TxState;
+  onDismiss: () => void;
+}) {
   if (state.stage === "idle") return null;
 
   if (state.stage === "error") {
     return (
       <Notice tone="danger" role="alert">
         <div className="stack" style={{ gap: 8, flex: 1 }}>
-          <strong>{state.action ? `${state.action} failed` : "Transaction failed"}</strong>
+          <strong>
+            {state.action ? `${state.action} failed` : "Transaction failed"}
+          </strong>
           <span>{state.error}</span>
-          <button className="link-button" onClick={onDismiss} style={{ alignSelf: "flex-start" }}>
+          <button
+            className="link-button"
+            onClick={onDismiss}
+            style={{ alignSelf: "flex-start" }}
+          >
             Dismiss
           </button>
         </div>
@@ -34,7 +47,9 @@ export function TxStatus({ state, onDismiss }: { state: TxState; onDismiss: () =
       {state.stage === "success" ? (
         <Notice tone="accent">
           <div className="stack" style={{ gap: 8, flex: 1 }}>
-            <strong>{state.action ? `${state.action} confirmed` : "Confirmed"}</strong>
+            <strong>
+              {state.action ? `${state.action} confirmed` : "Confirmed"}
+            </strong>
             {state.hash && explorer ? (
               <a
                 href={`${explorer}/${state.hash}`}
@@ -45,7 +60,11 @@ export function TxStatus({ state, onDismiss }: { state: TxState; onDismiss: () =
                 View transaction ↗
               </a>
             ) : null}
-            <button className="link-button" onClick={onDismiss} style={{ alignSelf: "flex-start" }}>
+            <button
+              className="link-button"
+              onClick={onDismiss}
+              style={{ alignSelf: "flex-start" }}
+            >
               Dismiss
             </button>
           </div>

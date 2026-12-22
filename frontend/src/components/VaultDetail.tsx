@@ -7,9 +7,16 @@ import {
   formatSharePrice,
   shortAddress,
 } from "../lib/format";
+import { config } from "../config";
 import { ActionPanel } from "./ActionPanel";
 import { OperatorPanel } from "./OperatorPanel";
 import { Card, MicroLabel, Notice, Progress, Stat, StateBadge } from "./ui";
+
+const CONTRACT_EXPLORERS: Record<string, string> = {
+  testnet: "https://stellar.expert/explorer/testnet/contract",
+  public: "https://stellar.expert/explorer/public/contract",
+  futurenet: "https://stellar.expert/explorer/futurenet/contract",
+};
 
 export function VaultDetail({
   vaultAddress,
@@ -37,7 +44,11 @@ export function VaultDetail({
   if (error) {
     return (
       <div className="page section-tight stack" style={{ gap: 20 }}>
-        <button className="link-button" onClick={onBack} style={{ alignSelf: "flex-start" }}>
+        <button
+          className="link-button"
+          onClick={onBack}
+          style={{ alignSelf: "flex-start" }}
+        >
           ← All vaults
         </button>
         <Notice tone="danger">{error}</Notice>
@@ -48,17 +59,25 @@ export function VaultDetail({
   if (!vault) {
     return (
       <div className="page section-tight stack" style={{ gap: 20 }}>
-        <button className="link-button" onClick={onBack} style={{ alignSelf: "flex-start" }}>
+        <button
+          className="link-button"
+          onClick={onBack}
+          style={{ alignSelf: "flex-start" }}
+        >
           ← All vaults
         </button>
         <Card>
           <div className="stack" style={{ gap: 12 }}>
             <h1 style={{ fontSize: 30 }}>Vault not found</h1>
             <p className="muted" style={{ fontSize: 15 }}>
-              We could not find a vault with that ID. It may have been mistyped or
-              retired.
+              We could not find a vault with that ID. It may have been mistyped
+              or retired.
             </p>
-            <button className="btn btn-soft" onClick={onBack} style={{ alignSelf: "flex-start" }}>
+            <button
+              className="btn btn-soft"
+              onClick={onBack}
+              style={{ alignSelf: "flex-start" }}
+            >
               Back to vaults
             </button>
           </div>
@@ -71,20 +90,54 @@ export function VaultDetail({
 
   return (
     <div className="page section-tight stack" style={{ gap: 24 }}>
-      <button className="link-button" onClick={onBack} style={{ alignSelf: "flex-start" }}>
+      <button
+        className="link-button"
+        onClick={onBack}
+        style={{ alignSelf: "flex-start" }}
+      >
         ← All vaults
       </button>
 
       {/* ---- Header ------------------------------------------------------ */}
       <div className="row-between" style={{ flexWrap: "wrap", gap: 16 }}>
         <div className="stack" style={{ gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              flexWrap: "wrap",
+            }}
+          >
             <h1 style={{ fontSize: 38 }}>{vault.name}</h1>
             <StateBadge state={vault.state} />
-            {vault.paused ? <span className="badge badge-danger">Paused</span> : null}
+            {vault.paused ? (
+              <span className="badge badge-danger">Paused</span>
+            ) : null}
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <span className="address-chip">{shortAddress(vault.address, 6, 6)}</span>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+              alignItems: "center",
+            }}
+          >
+            {CONTRACT_EXPLORERS[config.network] ? (
+              <a
+                href={`${CONTRACT_EXPLORERS[config.network]}/${vault.address}`}
+                target="_blank"
+                rel="noreferrer"
+                className="address-chip"
+                style={{ textDecoration: "none" }}
+              >
+                {shortAddress(vault.address, 6, 6)}
+              </a>
+            ) : (
+              <span className="address-chip">
+                {shortAddress(vault.address, 6, 6)}
+              </span>
+            )}
             <span className="muted" style={{ fontSize: 14 }}>
               {vault.rwaName}
               {vault.rwaCategory ? ` · ${vault.rwaCategory}` : ""}
@@ -147,15 +200,23 @@ export function VaultDetail({
           />
           <Stat
             label="Maturity"
-            value={<span style={{ fontSize: 18 }}>{formatDate(vault.maturityDate)}</span>}
+            value={
+              <span style={{ fontSize: 18 }}>
+                {formatDate(vault.maturityDate)}
+              </span>
+            }
             hint={
-              vault.state === "Matured" ? "Matured" : formatDuration(vault.timeToMaturity)
+              vault.state === "Matured"
+                ? "Matured"
+                : formatDuration(vault.timeToMaturity)
             }
           />
           <Stat
             label="Exit fee"
             value={
-              <span style={{ fontSize: 18 }}>{formatBps(vault.earlyRedemptionFeeBps)}</span>
+              <span style={{ fontSize: 18 }}>
+                {formatBps(vault.earlyRedemptionFeeBps)}
+              </span>
             }
             hint="Early redemption"
           />
@@ -187,7 +248,11 @@ export function VaultDetail({
       {/* ---- Position + actions ------------------------------------------- */}
       <div className="grid grid-2" style={{ alignItems: "start" }}>
         <div className="stack" style={{ gap: 24 }}>
-          <PositionCard vault={vault} user={user} walletAddress={walletAddress} />
+          <PositionCard
+            vault={vault}
+            user={user}
+            walletAddress={walletAddress}
+          />
           {user?.isOperator && walletAddress ? (
             <OperatorPanel
               vault={vault}
@@ -211,7 +276,10 @@ export function VaultDetail({
           <div className="row-between" style={{ flexWrap: "wrap" }}>
             <div className="stack" style={{ gap: 4 }}>
               <MicroLabel>Asset documentation</MicroLabel>
-              <span className="muted" style={{ fontSize: 13, wordBreak: "break-all" }}>
+              <span
+                className="muted"
+                style={{ fontSize: 13, wordBreak: "break-all" }}
+              >
                 {vault.rwaDocumentUri}
               </span>
             </div>
@@ -239,8 +307,8 @@ function PositionCard({
         <div className="stack" style={{ gap: 12 }}>
           <div className="card-title">Your position</div>
           <p className="muted" style={{ fontSize: 14 }}>
-            Connect a wallet to see your shares, accrued yield, and KYC status for this
-            vault.
+            Connect a wallet to see your shares, accrued yield, and KYC status
+            for this vault.
           </p>
         </div>
       </Card>
@@ -257,7 +325,9 @@ function PositionCard({
       <div className="stack" style={{ gap: 20 }}>
         <div className="row-between">
           <div className="card-title">Your position</div>
-          <span className={`badge ${user.isKycVerified ? "badge-accent" : "badge-warn"}`}>
+          <span
+            className={`badge ${user.isKycVerified ? "badge-accent" : "badge-warn"}`}
+          >
             {user.isKycVerified ? "KYC verified" : "KYC required"}
           </span>
         </div>
