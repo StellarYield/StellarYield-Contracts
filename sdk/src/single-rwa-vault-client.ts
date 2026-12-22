@@ -92,6 +92,12 @@ export class SingleRwaVaultClient {
   previewDeposit(assets: bigint): SorobanOperation {
     return this.call("preview_deposit", scI128(assets));
   }
+  convertToShares(assets: bigint): SorobanOperation {
+    return this.call("convert_to_shares", scI128(assets));
+  }
+  convertToAssets(shares: bigint): SorobanOperation {
+    return this.call("convert_to_assets", scI128(shares));
+  }
   previewMint(shares: bigint): SorobanOperation {
     return this.call("preview_mint", scI128(shares));
   }

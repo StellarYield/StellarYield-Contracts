@@ -48,6 +48,20 @@ describe("SingleRwaVaultClient epoch history views", () => {
     });
   });
 
+  it("convertToShares invokes convert_to_shares with assets", () => {
+    expect(invoked(client.convertToShares(1200n))).toEqual({
+      method: "convert_to_shares",
+      args: [1200n],
+    });
+  });
+
+  it("convertToAssets invokes convert_to_assets with shares", () => {
+    expect(invoked(client.convertToAssets(800n))).toEqual({
+      method: "convert_to_assets",
+      args: [800n],
+    });
+  });
+
   it("getEpochMetadata invokes get_epoch_metadata with the epoch", () => {
     expect(invoked(client.getEpochMetadata(3))).toEqual({
       method: "get_epoch_metadata",
