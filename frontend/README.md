@@ -43,6 +43,35 @@ Which actions appear follows the vault's state (`Funding` → `Active` →
 `Matured` → `Closed`, or `Cancelled`), so the UI never offers a call the
 contract would reject.
 
+## Environment variables
+
+Copy `frontend/.env.example` to `frontend/.env` and set values for the
+deployment you want to use.
+
+| Variable | Purpose | Default | Example |
+| --- | --- | --- | --- |
+| `VITE_STELLAR_NETWORK` | Selects the Stellar network and network passphrase. | `testnet` | `testnet`, `futurenet`, `public`, or `local` |
+| `VITE_SOROBAN_RPC_URL` | Overrides the Soroban RPC endpoint used by the app. | Network-specific URL from `src/config.ts` | `https://soroban-testnet.stellar.org` |
+| `VITE_FACTORY_ADDRESS` | VaultFactory contract ID used to discover registered vaults. | Empty | `C...` |
+| `VITE_EXTRA_VAULTS` | Optional comma-separated vault contract IDs to pin in addition to factory registry entries. | Empty | `C...,C...` |
+
+`VITE_STELLAR_NETWORK` must be one of `testnet`, `futurenet`, `public`, or
+`local`. An unknown value throws `Unknown VITE_STELLAR_NETWORK "...". Expected
+one of ...` and prevents configuration from loading.
+
+`VITE_SOROBAN_RPC_URL` is not URL-format validated locally. The app falls back
+to the selected network's default when it is empty, but an invalid non-empty
+URL generally fails later when RPC requests are made.
+
+`VITE_FACTORY_ADDRESS` is trimmed but not validated as a contract ID in
+`config.ts`. A malformed or inaccessible contract ID can produce contract/RPC
+errors; leave it empty only when `VITE_EXTRA_VAULTS` supplies at least one
+vault.
+
+`VITE_EXTRA_VAULTS` entries are trimmed and must be valid Stellar contract IDs
+(prefixed `C`). Invalid entries are skipped with a console warning. An empty
+list and empty factory address make `isConfigured` false.
+
 ## Architecture
 
 ```
