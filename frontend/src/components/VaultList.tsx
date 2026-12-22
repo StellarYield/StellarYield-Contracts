@@ -1,6 +1,10 @@
+import { useState } from "react";
 import type { VaultSummary } from "../hooks/useVaults";
 import { formatAmount, formatDate } from "../lib/format";
 import { Card, MicroLabel, Notice, Progress, StateBadge } from "./ui";
+
+type SortBy = "totalAssets" | "fundingProgress" | "maturityDate";
+type SortDirection = "asc" | "desc";
 
 export function VaultList({
   vaults,
@@ -15,6 +19,24 @@ export function VaultList({
   onSelect: (address: string) => void;
   onReload: () => void;
 }) {
+  const [sortBy, setSortBy] = useState<SortBy>("totalAssets");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const sortedVaults = [...vaults].sort((a, b) => {
+    let comparison: number;
+    switch (sortBy) {
+      case "totalAssets":
+        comparison = compareBigInt(a.totalAssets, b.totalAssets);
+        break;
+      case "fundingProgress":
+        comparison = compareFundingProgress(a, b);
+        break;
+      case "maturityDate":
+        comparison = compareBigInt(a.maturityDate, b.maturityDate);
+        break;
+    }
+    return sortDirection === "asc" ? comparison : -comparison;
+  });
+
   return (
     <div className="page section-tight">
       <div
@@ -31,6 +53,47 @@ export function VaultList({
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
+      {!loading && vaults.length > 0 ? (
+        <div
+          className="row-between"
+          style={{ marginBottom: 16, gap: 12, flexWrap: "wrap" }}
+        >
+          <label className="row-between" style={{ gap: 10 }}>
+            <span className="faint">Sort by</span>
+            <select
+              aria-label="Sort vaults by"
+              value={sortBy}
+              onChange={(event) => {
+                if (isSortBy(event.target.value)) setSortBy(event.target.value);
+              }}
+              style={{
+                padding: "9px 12px",
+                border: "1px solid var(--border)",
+                borderRadius: 12,
+                background: "var(--surface)",
+                color: "var(--text)",
+                font: "inherit",
+              }}
+            >
+              <option value="totalAssets">Total assets</option>
+              <option value="fundingProgress">Funding progress</option>
+              <option value="maturityDate">Maturity date</option>
+            </select>
+          </label>
+          <button
+            className="btn btn-ghost"
+            aria-label="Toggle sort direction"
+            onClick={() =>
+              setSortDirection((direction) =>
+                direction === "asc" ? "desc" : "asc",
+              )
+            }
+          >
+            {sortDirection === "asc" ? "Ascending" : "Descending"}
+          </button>
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="grid grid-2">
           <div className="skeleton" style={{ height: 200 }} />
@@ -40,13 +103,33 @@ export function VaultList({
         <EmptyState />
       ) : (
         <div className="grid grid-2">
-          {vaults.map((vault) => (
+          {sortedVaults.map((vault) => (
             <VaultCard key={vault.address} vault={vault} onSelect={onSelect} />
           ))}
         </div>
       )}
     </div>
   );
+}
+
+function compareBigInt(a: bigint, b: bigint): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function isSortBy(value: string): value is SortBy {
+  return (
+    value === "totalAssets" ||
+    value === "fundingProgress" ||
+    value === "maturityDate"
+  );
+}
+
+function compareFundingProgress(a: VaultSummary, b: VaultSummary): number {
+  const aTarget = a.fundingTarget > 0n ? a.fundingTarget : 1n;
+  const bTarget = b.fundingTarget > 0n ? b.fundingTarget : 1n;
+  const aAssets = a.fundingTarget > 0n ? a.totalAssets : 0n;
+  const bAssets = b.fundingTarget > 0n ? b.totalAssets : 0n;
+  return compareBigInt(aAssets * bTarget, bAssets * aTarget);
 }
 
 function VaultCard({
