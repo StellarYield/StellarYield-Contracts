@@ -1,22 +1,87 @@
-import { useCallback, useEffect, useState } from "react";
+
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+
 import { config, isConfigured } from "./config";
+
 import { useWallet } from "./hooks/useWallet";
 import { useVaults } from "./hooks/useVaults";
+
 import { Header } from "./components/Header";
 import { Landing } from "./components/Landing";
 import { VaultList } from "./components/VaultList";
 import { VaultDetail } from "./components/VaultDetail";
+
 import { Card, Notice } from "./components/ui";
 
-type Route = { name: "landing" } | { name: "vaults" } | { name: "vault"; address: string };
+// ============================================================
+// Types
+// ============================================================
+
+type Route =
+  | { name: "landing" }
+  | { name: "vaults" }
+  | { name: "vault"; address: string };
+
+type AppShellProps = {
+  route: Route;
+  walletAddress: string | null;
+  walletError: string | null;
+  onSelectVault: (address: string) => void;
+  onBack: () => void;
+};
+
+type VaultsRouteProps = {
+  onSelectVault: (address: string) => void;
+};
+
+// ============================================================
+// Constants
+// ============================================================
+
+const THEME_STORAGE_KEY = "stellaryield-theme";
+
+type Theme = "light" | "dark";
+
+// ============================================================
+// Main Application
+// ============================================================
 
 export default function App() {
-  const [route, setRoute] = useState<Route>({ name: "landing" });
+  const [route, setRoute] = useState<Route>({
+    name: "landing",
+  });
+
   const wallet = useWallet();
+
   useTheme();
 
-  const goVaults = useCallback(() => setRoute({ name: "vaults" }), []);
-  const goLanding = useCallback(() => setRoute({ name: "landing" }), []);
+  // ----------------------------------------------------------
+  // Navigation
+  // ----------------------------------------------------------
+
+  const goVaults = useCallback(() => {
+    setRoute({ name: "vaults" });
+  }, []);
+
+  const goLanding = useCallback(() => {
+    setRoute({ name: "landing" });
+  }, []);
+
+  const selectVault = useCallback((address: string) => {
+    setRoute({
+      name: "vault",
+      address,
+    });
+  }, []);
+
+  // ----------------------------------------------------------
+  // Render
+  // ----------------------------------------------------------
 
   return (
     <>
@@ -34,7 +99,7 @@ export default function App() {
           route={route}
           walletAddress={wallet.address}
           walletError={wallet.error}
-          onSelectVault={(address) => setRoute({ name: "vault", address })}
+          onSelectVault={selectVault}
           onBack={goVaults}
         />
       )}
@@ -44,28 +109,41 @@ export default function App() {
   );
 }
 
+// ============================================================
+// Application Shell
+// ============================================================
+
 function AppShell({
   route,
   walletAddress,
   walletError,
   onSelectVault,
   onBack,
-}: {
-  route: Route;
-  walletAddress: string | null;
-  walletError: string | null;
-  onSelectVault: (address: string) => void;
-  onBack: () => void;
-}) {
-  if (!isConfigured) return <MissingConfig />;
+}: AppShellProps) {
+  // ----------------------------------------------------------
+  // Deployment Configuration
+  // ----------------------------------------------------------
+
+  if (!isConfigured) {
+    return <MissingConfig />;
+  }
+
+  // ----------------------------------------------------------
+  // Main Application Content
+  // ----------------------------------------------------------
 
   return (
     <main>
-      {walletError ? (
-        <div className="page" style={{ paddingTop: 24 }}>
-          <Notice tone="danger">{walletError}</Notice>
+      {walletError && (
+        <div
+          className="page"
+          style={{ paddingTop: 24 }}
+        >
+          <Notice tone="danger">
+            {walletError}
+          </Notice>
         </div>
-      ) : null}
+      )}
 
       {route.name === "vault" ? (
         <VaultDetail
@@ -74,46 +152,103 @@ function AppShell({
           onBack={onBack}
         />
       ) : (
-        <VaultsRoute onSelectVault={onSelectVault} />
+        <VaultsRoute
+          onSelectVault={onSelectVault}
+        />
       )}
     </main>
   );
 }
 
-function VaultsRoute({ onSelectVault }: { onSelectVault: (address: string) => void }) {
-  const { vaults, loading, error, reload } = useVaults();
+// ============================================================
+// Vault Listing Route
+// ============================================================
+
+function VaultsRoute({
+  onSelectVault,
+}: VaultsRouteProps) {
+  const {
+    vaults,
+    loading,
+    error,
+    reload,
+  } = useVaults();
+
+  const handleReload = useCallback(() => {
+    void reload();
+  }, [reload]);
+
   return (
     <VaultList
       vaults={vaults}
       loading={loading}
       error={error}
       onSelect={onSelectVault}
-      onReload={() => void reload()}
+      onReload={handleReload}
     />
   );
 }
 
-/** Shown when no factory address / vault list is configured for this build. */
+// ============================================================
+// Missing Configuration
+// ============================================================
+
+/**
+ * Displayed when no factory address or vault list
+ * is configured for the current deployment.
+ */
 function MissingConfig() {
   return (
     <main className="page section-tight">
       <Card>
-        <div className="stack" style={{ gap: 16 }}>
-          <h1 style={{ fontSize: 30 }}>No deployment configured</h1>
-          <p className="muted" style={{ fontSize: 15 }}>
-            The app needs a VaultFactory contract ID to list vaults. Copy{" "}
-            <span className="code">.env.example</span> to{" "}
-            <span className="code">.env</span> and set{" "}
-            <span className="code">VITE_FACTORY_ADDRESS</span> to the address printed by{" "}
-            <span className="code">scripts/deploy-testnet.sh</span>, then restart the dev
-            server.
+        <div
+          className="stack"
+          style={{ gap: 16 }}
+        >
+          <h1 style={{ fontSize: 30 }}>
+            No deployment configured
+          </h1>
+
+          <p
+            className="muted"
+            style={{ fontSize: 15 }}
+          >
+            The app needs a VaultFactory contract ID to
+            list vaults. Copy{" "}
+            <span className="code">
+              .env.example
+            </span>{" "}
+            to{" "}
+            <span className="code">
+              .env
+            </span>{" "}
+            and set{" "}
+            <span className="code">
+              VITE_FACTORY_ADDRESS
+            </span>{" "}
+            to the address printed by{" "}
+            <span className="code">
+              scripts/deploy-testnet.sh
+            </span>
+            , then restart the dev server.
           </p>
+
           <Notice tone="info">
-            Full instructions — build, deploy, create a vault, and fund a test account —
-            are in <span className="code">frontend/DEPLOYMENT.md</span>.
+            Full instructions — build, deploy, create
+            a vault, and fund a test account — are in{" "}
+            <span className="code">
+              frontend/DEPLOYMENT.md
+            </span>
+            .
           </Notice>
-          <p className="faint" style={{ fontSize: 13 }}>
-            Current network: {config.network} · RPC: {config.rpcUrl}
+
+          <p
+            className="faint"
+            style={{ fontSize: 13 }}
+          >
+            Current network: {config.network}
+            {" · "}
+            RPC: {config.rpcUrl}
           </p>
         </div>
       </Card>
@@ -121,32 +256,113 @@ function MissingConfig() {
   );
 }
 
-/** Persisted light/dark preference, matching the reference's corner toggle. */
+// ============================================================
+// Theme Management
+// ============================================================
+
+/**
+ * Reads the persisted theme preference.
+ *
+ * Falls back to the operating system preference
+ * when no saved preference exists.
+ */
+function getInitialTheme(): Theme {
+  if (typeof window === "undefined") {
+    return "light";
+  }
+
+  try {
+    const stored = localStorage.getItem(
+      THEME_STORAGE_KEY,
+    );
+
+    if (stored === "dark" || stored === "light") {
+      return stored;
+    }
+  } catch {
+    // Storage may be unavailable.
+  }
+
+  const prefersDark = window.matchMedia?.(
+    "(prefers-color-scheme: dark)",
+  ).matches;
+
+  return prefersDark ? "dark" : "light";
+}
+
+/**
+ * Applies the selected theme to the document.
+ */
+function applyTheme(theme: Theme) {
+  if (typeof document === "undefined") {
+    return;
+  }
+
+  document.documentElement.dataset.theme = theme;
+}
+
+/**
+ * Persists the selected theme.
+ */
+function persistTheme(theme: Theme) {
+  try {
+    localStorage.setItem(
+      THEME_STORAGE_KEY,
+      theme,
+    );
+  } catch {
+    // Continue working if browser storage is unavailable.
+  }
+}
+
+/**
+ * Initializes the application theme.
+ */
 function useTheme() {
   useEffect(() => {
-    const stored = localStorage.getItem("stellaryield-theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.dataset.theme = stored ?? (prefersDark ? "dark" : "light");
+    const theme = getInitialTheme();
+
+    applyTheme(theme);
   }, []);
 }
 
+// ============================================================
+// Theme Toggle
+// ============================================================
+
+/**
+ * Corner light/dark mode toggle.
+ *
+ * Keeps the document theme and localStorage
+ * synchronized with the React state.
+ */
 function ThemeToggle() {
-  const [theme, setTheme] = useState<string>(
-    () => document.documentElement.dataset.theme ?? "light",
+  const [theme, setTheme] = useState<Theme>(
+    getInitialTheme,
   );
 
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("stellaryield-theme", next);
-    setTheme(next);
-  };
+  useEffect(() => {
+    applyTheme(theme);
+    persistTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((currentTheme) =>
+      currentTheme === "dark"
+        ? "light"
+        : "dark",
+    );
+  }, []);
+
+  const nextTheme =
+    theme === "dark" ? "light" : "dark";
 
   return (
     <button
+      type="button"
       className="icon-btn theme-toggle"
-      onClick={toggle}
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+      onClick={toggleTheme}
+      aria-label={`Switch to ${nextTheme} mode`}
       title="Toggle theme"
     >
       {theme === "dark" ? "☀" : "☾"}
