@@ -2,9 +2,18 @@ import { useMemo, useState } from "react";
 import { Address, nativeToScVal } from "@stellar/stellar-sdk";
 import type { PendingRedemption, VaultData, UserData } from "../hooks/useVaultData";
 import { useTransaction } from "../hooks/useTransaction";
-import { formatAmount, formatBps, parseAmount, shortAddress } from "../lib/format";
+import {
+  formatAmount,
+  formatBps,
+  parseAmount,
+  shortAddress,
+} from "../lib/format";
 import { AmountInput, Card, MicroLabel, Notice, Spinner } from "./ui";
 import { TxStatus } from "./TxStatus";
+import {
+  NetworkMismatchWarning,
+  useNetworkMatch,
+} from "./NetworkMismatchWarning";
 
 const addr = (a: string) => Address.fromString(a).toScVal();
 const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
@@ -30,6 +39,7 @@ export function ActionPanel({
 }) {
   const tx = useTransaction(onRefresh);
   const [tab, setTab] = useState<Tab>("deposit");
+  const networkMatch = useNetworkMatch(walletAddress);
 
   const availableTabs = useMemo<Tab[]>(() => {
     switch (vault.state) {
@@ -66,11 +76,14 @@ export function ActionPanel({
       <div className="stack" style={{ gap: 20 }}>
         <div className="card-title">Actions</div>
 
+        <NetworkMismatchWarning walletAddress={walletAddress} />
+
         <BlockingNotices vault={vault} user={user} />
 
         {availableTabs.length === 0 ? (
           <Notice>
-            This vault is {vault.state.toLowerCase()} — no investor actions remain.
+            This vault is {vault.state.toLowerCase()} — no investor actions
+            remain.
           </Notice>
         ) : (
           <>
@@ -96,10 +109,17 @@ export function ActionPanel({
                 user={user}
                 walletAddress={walletAddress}
                 tx={tx}
+                networkMatch={networkMatch}
               />
             ) : null}
             {activeTab === "claim" ? (
-              <ClaimForm vault={vault} user={user} walletAddress={walletAddress} tx={tx} />
+              <ClaimForm
+                vault={vault}
+                user={user}
+                walletAddress={walletAddress}
+                tx={tx}
+                networkMatch={networkMatch}
+              />
             ) : null}
             {activeTab === "redeem" ? (
               <RedeemForm
@@ -107,6 +127,7 @@ export function ActionPanel({
                 user={user}
                 walletAddress={walletAddress}
                 tx={tx}
+                networkMatch={networkMatch}
               />
             ) : null}
           </>
@@ -127,12 +148,19 @@ const TAB_LABELS: Record<Tab, string> = {
 type TxHandle = ReturnType<typeof useTransaction>;
 
 /** Conditions that will make every write revert — surface them up front. */
-function BlockingNotices({ vault, user }: { vault: VaultData; user: UserData | null }) {
+function BlockingNotices({
+  vault,
+  user,
+}: {
+  vault: VaultData;
+  user: UserData | null;
+}) {
   return (
     <>
       {vault.paused ? (
         <Notice tone="warn">
-          The vault is paused by its operator. Deposits and redemptions are blocked.
+          The vault is paused by its operator. Deposits and redemptions are
+          blocked.
         </Notice>
       ) : null}
       {user?.isBlacklisted ? (
@@ -140,16 +168,16 @@ function BlockingNotices({ vault, user }: { vault: VaultData; user: UserData | n
       ) : null}
       {user?.assetTrustlineMissing ? (
         <Notice tone="warn">
-          This account holds no {vault.assetSymbol} trustline, so it cannot receive or
-          deposit the asset. Add {vault.assetSymbol} (issuer{" "}
-          <span className="code">{shortAddress(vault.asset, 4, 4)}</span>) in Freighter,
-          then refresh.
+          This account holds no {vault.assetSymbol} trustline, so it cannot
+          receive or deposit the asset. Add {vault.assetSymbol} (issuer{" "}
+          <span className="code">{shortAddress(vault.asset, 4, 4)}</span>) in
+          Freighter, then refresh.
         </Notice>
       ) : null}
       {user && !user.isKycVerified ? (
         <Notice tone="warn">
-          This address has not passed KYC with the vault's zkMe verifier, so deposits
-          will be rejected.
+          This address has not passed KYC with the vault's zkMe verifier, so
+          deposits will be rejected.
         </Notice>
       ) : null}
     </>
@@ -161,11 +189,13 @@ function DepositForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const [value, setValue] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -186,7 +216,9 @@ function DepositForm({
     }
 
     if (user && assets > user.assetBalance) {
-      setInputError(`Balance is only ${formatAmount(user.assetBalance, vault.assetDecimals)} ${vault.assetSymbol}`);
+      setInputError(
+        `Balance is only ${formatAmount(user.assetBalance, vault.assetDecimals)} ${vault.assetSymbol}`,
+      );
       return;
     }
     if (vault.minDeposit > 0n && assets < vault.minDeposit) {
@@ -242,7 +274,12 @@ function DepositForm({
           maxLabel={`Use maximum ${vault.assetSymbol} deposit for ${vault.name}`}
           onMax={
             maxDeposit && maxDeposit > 0n
-              ? () => setValue(formatAmount(maxDeposit, vault.assetDecimals, { maxFractionDigits: vault.assetDecimals }).replace(/,/g, ""))
+              ? () =>
+                  setValue(
+                    formatAmount(maxDeposit, vault.assetDecimals, {
+                      maxFractionDigits: vault.assetDecimals,
+                    }).replace(/,/g, ""),
+                  )
               : undefined
           }
         />
@@ -255,8 +292,8 @@ function DepositForm({
           {vault.symbol} shares
         </strong>
         <span className="faint" style={{ fontSize: 12 }}>
-          Minted at the current share price. Yield accrues to shares you hold when the
-          operator distributes an epoch.
+          Minted at the current share price. Yield accrues to shares you hold
+          when the operator distributes an epoch.
         </span>
       </div>
 
@@ -270,12 +307,16 @@ function DepositForm({
         </span>
       ) : null}
 
-      {inputError ? <Notice tone="danger" role="alert">{inputError}</Notice> : null}
+      {inputError ? (
+        <Notice tone="danger" role="alert">
+          {inputError}
+        </Notice>
+      ) : null}
 
       <button
         className="btn btn-primary btn-block"
         onClick={submit}
-        disabled={tx.busy || vault.paused || !value}
+        disabled={tx.busy || vault.paused || !value || !networkMatch}
         aria-label={`Deposit ${vault.assetSymbol} into ${vault.name}`}
       >
         {tx.busy ? <Spinner /> : null}
@@ -290,11 +331,13 @@ function ClaimForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const pending = user?.pendingYield ?? 0n;
 
@@ -307,8 +350,8 @@ function ClaimForm({
         </strong>
         <span className="faint" style={{ fontSize: 12 }}>
           Accrued across {vault.currentEpoch} distributed epoch
-          {vault.currentEpoch === 1 ? "" : "s"}, pro-rata to your share balance at each
-          distribution.
+          {vault.currentEpoch === 1 ? "" : "s"}, pro-rata to your share balance
+          at each distribution.
         </span>
       </div>
 
@@ -323,11 +366,15 @@ function ClaimForm({
             walletAddress,
           })
         }
-        disabled={tx.busy || pending <= 0n || vault.paused}
+        disabled={tx.busy || pending <= 0n || vault.paused || !networkMatch}
         aria-label={`Claim yield from ${vault.name}`}
       >
         {tx.busy ? <Spinner /> : null}
-        {tx.busy ? "processing…" : pending > 0n ? "claim yield" : "nothing to claim"}
+        {tx.busy
+          ? "processing…"
+          : pending > 0n
+            ? "claim yield"
+            : "nothing to claim"}
       </button>
     </div>
   );
@@ -387,11 +434,13 @@ function RedeemForm({
   user,
   walletAddress,
   tx,
+  networkMatch,
 }: {
   vault: VaultData;
   user: UserData | null;
   walletAddress: string;
   tx: TxHandle;
+  networkMatch: boolean;
 }) {
   const [value, setValue] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
@@ -409,8 +458,8 @@ function RedeemForm({
           tx={tx}
         />
         <Notice tone="warn">
-          This funding round was cancelled. Refund returns your full deposit and burns
-          your shares.
+          This funding round was cancelled. Refund returns your full deposit and
+          burns your shares.
         </Notice>
         <div className="card-sunken stack" style={{ gap: 6 }}>
           <MicroLabel>Refundable</MicroLabel>
@@ -429,7 +478,7 @@ function RedeemForm({
               walletAddress,
             })
           }
-          disabled={tx.busy || shares <= 0n}
+          disabled={tx.busy || shares <= 0n || !networkMatch}
           aria-label={`Claim refund from ${vault.name}`}
         >
           {tx.busy ? <Spinner /> : null}
@@ -451,7 +500,9 @@ function RedeemForm({
       return;
     }
     if (amount > shares) {
-      setInputError(`You hold only ${formatAmount(shares, vault.shareDecimals)} ${vault.symbol}`);
+      setInputError(
+        `You hold only ${formatAmount(shares, vault.shareDecimals)} ${vault.symbol}`,
+      );
       return;
     }
 
@@ -460,7 +511,12 @@ function RedeemForm({
           action: "Redeem",
           contractId: vault.address,
           method: "redeem_at_maturity",
-          args: [addr(walletAddress), i128(amount), addr(walletAddress), addr(walletAddress)],
+          args: [
+            addr(walletAddress),
+            i128(amount),
+            addr(walletAddress),
+            addr(walletAddress),
+          ],
           walletAddress,
         })
       : await tx.run({
@@ -484,13 +540,13 @@ function RedeemForm({
 
       {isMatured ? (
         <Notice tone="accent">
-          The vault has matured. Redeeming burns shares and returns principal plus any
-          unclaimed yield immediately.
+          The vault has matured. Redeeming burns shares and returns principal
+          plus any unclaimed yield immediately.
         </Notice>
       ) : (
         <Notice tone="warn">
-          The vault is still active. Redeeming early escrows your shares into a request
-          the operator must process, and charges a{" "}
+          The vault is still active. Redeeming early escrows your shares into a
+          request the operator must process, and charges a{" "}
           {formatBps(vault.earlyRedemptionFeeBps)} exit fee.
         </Notice>
       )}
@@ -524,15 +580,23 @@ function RedeemForm({
         />
       </div>
 
-      {inputError ? <Notice tone="danger" role="alert">{inputError}</Notice> : null}
+      {inputError ? (
+        <Notice tone="danger" role="alert">
+          {inputError}
+        </Notice>
+      ) : null}
 
       <button
         className="btn btn-primary btn-block"
         onClick={submit}
-        disabled={tx.busy || shares <= 0n || vault.paused || !value}
-        aria-label={isMatured
-          ? `Redeem ${vault.symbol} shares from ${vault.name}`
-          : `Request early redemption of ${vault.symbol} shares from ${vault.name}`}
+        disabled={
+          tx.busy || shares <= 0n || vault.paused || !value || !networkMatch
+        }
+        aria-label={
+          isMatured
+            ? `Redeem ${vault.symbol} shares from ${vault.name}`
+            : `Request early redemption of ${vault.symbol} shares from ${vault.name}`
+        }
       >
         {tx.busy ? <Spinner /> : null}
         {tx.busy
