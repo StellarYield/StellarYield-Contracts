@@ -258,6 +258,60 @@ fn test_reject_then_re_request() {
     assert_eq!(v.escrowed_balance(&ctx.user), request_shares);
 }
 
+/// Several requests open at once: each resolution (cancel, reject, process)
+/// must release only its own shares from `escrowed_balance` (#1516).
+#[test]
+fn test_escrowed_balance_through_request_cancel_reject_process() {
+    let ctx = setup();
+    let v = ctx.vault();
+    let other = Address::generate(&ctx.env);
+
+    for user in [&ctx.user, &other] {
+        fund_and_approve(&ctx, user, 10_000_000);
+        v.deposit(user, &10_000_000i128, user);
+    }
+    v.set_funding_target(&ctx.admin, &0i128);
+    v.activate_vault(&ctx.operator);
+    assert_eq!(v.escrowed_balance(&ctx.user), 0);
+
+    // Request: escrow accumulates across the user's open requests.
+    let to_cancel = v.request_early_redemption(&ctx.user, &1_000_000i128);
+    assert_eq!(v.escrowed_balance(&ctx.user), 1_000_000);
+    let to_reject = v.request_early_redemption(&ctx.user, &2_000_000i128);
+    assert_eq!(v.escrowed_balance(&ctx.user), 3_000_000);
+    let to_process = v.request_early_redemption(&ctx.user, &4_000_000i128);
+    assert_eq!(v.escrowed_balance(&ctx.user), 7_000_000);
+    assert_eq!(v.balance(&ctx.user), 3_000_000);
+
+    // Another user's escrow is tracked separately.
+    assert_eq!(v.escrowed_balance(&other), 0);
+    v.request_early_redemption(&other, &500_000i128);
+    assert_eq!(v.escrowed_balance(&other), 500_000);
+    assert_eq!(v.escrowed_balance(&ctx.user), 7_000_000);
+
+    // Cancel: shares return to the user's balance.
+    v.cancel_early_redemption(&ctx.user, &to_cancel);
+    assert_eq!(v.escrowed_balance(&ctx.user), 6_000_000);
+    assert_eq!(v.balance(&ctx.user), 4_000_000);
+
+    // Reject: shares return to the user's balance.
+    let reason = String::from_str(&ctx.env, "liquidity");
+    v.reject_early_redemption(&ctx.operator, &to_reject, &reason);
+    assert_eq!(v.escrowed_balance(&ctx.user), 4_000_000);
+    assert_eq!(v.balance(&ctx.user), 6_000_000);
+
+    // Process: shares leave escrow and are burned, not returned.
+    let supply_before = v.total_supply();
+    v.process_early_redemption(&ctx.operator, &to_process);
+    assert_eq!(v.escrowed_balance(&ctx.user), 0);
+    assert_eq!(v.balance(&ctx.user), 6_000_000);
+    assert_eq!(v.total_supply(), supply_before - 4_000_000);
+
+    // The other user's open request was untouched throughout.
+    assert_eq!(v.escrowed_balance(&other), 500_000);
+    assert_eq!(v.balance(&other), 9_500_000);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Test: underfunded escrow/refund behavior (issue #212)
 // When funding target is not met and deadline passes, cancel_funding transitions

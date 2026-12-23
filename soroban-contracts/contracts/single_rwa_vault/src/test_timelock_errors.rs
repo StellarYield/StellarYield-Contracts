@@ -37,7 +37,7 @@ fn test_cancel_nonexistent_action_panics_not_found() {
 #[should_panic(expected = "Error(Contract, #38)")]
 fn test_transfer_admin_direct_panics_timelock_admin_only() {
     let ctx = setup();
-    let new_admin = soroban_sdk::testutils::Address::generate(&ctx.env);
+    let new_admin = soroban_sdk::Address::generate(&ctx.env);
     ctx.vault().transfer_admin(&ctx.admin, &new_admin);
 }
 

@@ -242,3 +242,60 @@ fn test_price_per_share_history_unaffected_by_later_yield() {
 
     assert_eq!(vault.price_per_share_history(&1u32), epoch1_price);
 }
+
+/// Collect `price_per_share_history` for epochs `1..=current_epoch`, in order.
+fn price_history(vault: &SingleRWAVaultClient) -> std::vec::Vec<i128> {
+    (1..=vault.current_epoch())
+        .map(|epoch| vault.price_per_share_history(&epoch))
+        .collect()
+}
+
+#[test]
+fn test_price_per_share_history_matches_share_price_at_each_epoch() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (vault_id, token_id, admin) = make_vault(&env);
+    let vault = SingleRWAVaultClient::new(&env, &vault_id);
+    let user = Address::generate(&env);
+    let late_user = Address::generate(&env);
+
+    fund(&env, &vault_id, &token_id, &user, 3_000_000);
+    vault.activate_vault(&admin);
+
+    // Live share price observed right after each distribution.
+    let mut recorded = std::vec::Vec::new();
+
+    distribute(&env, &vault_id, &token_id, &admin, 100_003);
+    recorded.push(vault.share_price());
+    assert_eq!(price_history(&vault), recorded);
+
+    // Change the supply between epochs so each epoch snapshots a different
+    // (assets, supply) pair. Neither flow may add or rewrite an entry.
+    fund(&env, &vault_id, &token_id, &late_user, 1_700_000);
+    assert_eq!(price_history(&vault), recorded);
+
+    distribute(&env, &vault_id, &token_id, &admin, 250_007);
+    recorded.push(vault.share_price());
+    assert_eq!(price_history(&vault), recorded);
+
+    vault.withdraw(&user, &900_000i128, &user, &user);
+    assert_eq!(price_history(&vault), recorded);
+
+    distribute(&env, &vault_id, &token_id, &admin, 77_777);
+    recorded.push(vault.share_price());
+    distribute(&env, &vault_id, &token_id, &admin, 500_000);
+    recorded.push(vault.share_price());
+
+    // Exactly one entry per epoch, in epoch order.
+    assert_eq!(vault.current_epoch(), 4);
+    assert_eq!(price_history(&vault), recorded);
+
+    // Every distribution raised the price, so a swapped or repeated entry
+    // could not have satisfied the equality above.
+    assert!(recorded[0] > PAR);
+    assert!(recorded.windows(2).all(|pair| pair[0] < pair[1]));
+
+    // Nothing is recorded outside the distributed range.
+    assert_eq!(vault.price_per_share_history(&0u32), 0);
+    assert_eq!(vault.price_per_share_history(&5u32), 0);
+}
