@@ -75,6 +75,8 @@ mod test_list_pagination;
 #[cfg(test)]
 mod test_lock_up;
 #[cfg(test)]
+mod test_migrate;
+#[cfg(test)]
 mod test_monitoring;
 #[cfg(test)]
 mod test_multiple_deposit_times;
