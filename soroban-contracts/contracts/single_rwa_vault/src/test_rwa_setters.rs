@@ -1,7 +1,12 @@
 extern crate std;
 
-use soroban_sdk::{testutils::Address as _, Address, Env, String};
+use soroban_sdk::{
+    symbol_short,
+    testutils::{Address as _, Events as _},
+    vec, Address, Env, IntoVal, String,
+};
 
+use crate::errors::Error;
 use crate::{InitParams, SingleRWAVault, SingleRWAVaultClient};
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -261,4 +266,120 @@ fn test_get_rwa_details_reflects_sequential_updates() {
     );
     assert_eq!(final_details.category, String::from_str(&e, "Equity"));
     assert_eq!(final_details.expected_apy, 300);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests — authorization and events for the single-field setters (#1514)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Assert that the most recent event is the vault's RWA-details update
+/// (topic `rwa_upd`) carrying exactly the given details.
+///
+/// Must be called right after the setter, before any other contract call.
+fn assert_last_event_is_rwa_update(e: &Env, vault_id: &Address, details: &crate::RwaDetails) {
+    let last = e.events().all().last().expect("an event must be emitted");
+    assert_eq!(
+        vec![e, last],
+        vec![
+            e,
+            (
+                vault_id.clone(),
+                (symbol_short!("rwa_upd"),).into_val(e),
+                (
+                    details.name.clone(),
+                    details.symbol.clone(),
+                    details.document_uri.clone(),
+                    details.category.clone(),
+                    details.expected_apy,
+                )
+                    .into_val(e),
+            ),
+        ]
+    );
+}
+
+#[test]
+fn test_set_rwa_document_uri_admin_updates_getters_and_emits_event() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (vault_id, _, _, admin) = make_vault(&e);
+    let vault = SingleRWAVaultClient::new(&e, &vault_id);
+
+    let mut expected = vault.get_rwa_details();
+    expected.document_uri = String::from_str(&e, "ipfs://new-prospectus");
+
+    vault.set_rwa_document_uri(&admin, &expected.document_uri);
+    assert_last_event_is_rwa_update(&e, &vault_id, &expected);
+
+    assert_eq!(vault.rwa_document_uri(), expected.document_uri);
+    assert_eq!(vault.get_rwa_details().document_uri, expected.document_uri);
+}
+
+#[test]
+fn test_set_expected_apy_admin_updates_getters_and_emits_event() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (vault_id, _, _, admin) = make_vault(&e);
+    let vault = SingleRWAVaultClient::new(&e, &vault_id);
+
+    let mut expected = vault.get_rwa_details();
+    expected.expected_apy = 925;
+
+    vault.set_expected_apy(&admin, &expected.expected_apy);
+    assert_last_event_is_rwa_update(&e, &vault_id, &expected);
+
+    assert_eq!(vault.expected_apy(), 925);
+    assert_eq!(vault.get_rwa_details().expected_apy, 925);
+}
+
+/// The setters are admin-only: neither an arbitrary address nor a
+/// `FullOperator` (which passes every role check) may call them.
+#[test]
+fn test_single_field_setters_reject_operator_and_stranger() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (vault_id, _, _, admin) = make_vault(&e);
+    let vault = SingleRWAVaultClient::new(&e, &vault_id);
+
+    let operator = Address::generate(&e);
+    vault.set_operator(&admin, &operator, &true, &None);
+    let stranger = Address::generate(&e);
+
+    let original = vault.get_rwa_details();
+    let not_admin = soroban_sdk::Error::from_contract_error(Error::NotAdmin as u32);
+
+    for caller in [&operator, &stranger] {
+        assert_eq!(
+            vault.try_set_rwa_document_uri(caller, &String::from_str(&e, "https://evil.com")),
+            Err(Ok(not_admin))
+        );
+        assert_eq!(
+            vault.try_set_expected_apy(caller, &9_999u32),
+            Err(Ok(not_admin))
+        );
+    }
+
+    assert_eq!(vault.rwa_document_uri(), original.document_uri);
+    assert_eq!(vault.expected_apy(), original.expected_apy);
+}
+
+/// Naming the admin as `caller` is not enough: the admin must have signed.
+#[test]
+fn test_single_field_setters_require_admin_signature() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (vault_id, _, _, admin) = make_vault(&e);
+    let vault = SingleRWAVaultClient::new(&e, &vault_id);
+    let original = vault.get_rwa_details();
+
+    // Stop mocking authorizations: the admin has signed nothing.
+    e.set_auths(&[]);
+
+    assert!(vault
+        .try_set_rwa_document_uri(&admin, &String::from_str(&e, "https://evil.com"))
+        .is_err());
+    assert!(vault.try_set_expected_apy(&admin, &9_999u32).is_err());
+
+    assert_eq!(vault.rwa_document_uri(), original.document_uri);
+    assert_eq!(vault.expected_apy(), original.expected_apy);
 }
