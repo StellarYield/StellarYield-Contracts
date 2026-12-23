@@ -67,6 +67,8 @@ mod test_helpers;
 #[cfg(test)]
 mod test_inflation_attack;
 #[cfg(test)]
+mod test_is_matured;
+#[cfg(test)]
 mod test_lifecycle;
 #[cfg(test)]
 mod test_lock_up;
