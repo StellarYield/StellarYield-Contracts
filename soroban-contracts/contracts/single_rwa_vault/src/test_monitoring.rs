@@ -364,3 +364,99 @@ fn test_max_investors_cap_blocks_new_investor() {
     mint_usdc(&ctx.env, &ctx.asset_id, &user_b, 10_000_000);
     vault.deposit(&user_b, &1_000_000, &user_b);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1520 — get_user_position: every field, for three kinds of user
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn pos_deposit(ctx: &TestContext, user: &Address, assets: i128) {
+    mint_usdc(&ctx.env, &ctx.asset_id, user, assets);
+    ctx.vault().deposit(user, &assets, user);
+}
+
+fn pos_activate(ctx: &TestContext) {
+    let current = ctx.vault().total_assets();
+    if current < ctx.params.funding_target {
+        ctx.vault().set_funding_target(&ctx.admin, &current);
+    }
+    ctx.vault().activate_vault(&ctx.admin);
+}
+
+fn pos_distribute_yield(ctx: &TestContext, amount: i128) {
+    mint_usdc(&ctx.env, &ctx.asset_id, &ctx.admin, amount);
+    ctx.vault().distribute_yield(&ctx.admin, &amount);
+}
+
+#[test]
+fn test_get_user_position_fresh_user_is_all_zero() {
+    let ctx = setup_with_kyc_bypass();
+    pos_deposit(&ctx, &ctx.user, 10_000_000);
+    let fresh = Address::generate(&ctx.env);
+
+    let pos = ctx.vault().get_user_position(&fresh);
+    assert_eq!(pos.share_balance, 0);
+    assert_eq!(pos.share_percentage, 0);
+    assert_eq!(pos.total_deposited, 0);
+    assert_eq!(pos.total_yield_claimed, 0);
+    assert_eq!(pos.pending_yield, 0);
+    assert_eq!(pos.estimated_redemption_value, 0);
+    assert_eq!(pos.last_interaction_epoch, 0);
+    assert!(!pos.has_pending_redemption);
+}
+
+#[test]
+fn test_get_user_position_depositor() {
+    let ctx = setup_with_kyc_bypass();
+    let user_b = Address::generate(&ctx.env);
+    pos_deposit(&ctx, &ctx.user, 10_000_000);
+    pos_deposit(&ctx, &user_b, 30_000_000);
+    let epoch_at_deposit = ctx.vault().current_epoch();
+
+    let vault = ctx.vault();
+    let pos = vault.get_user_position(&ctx.user);
+    let shares = vault.balance(&ctx.user);
+    assert!(shares > 0);
+    assert_eq!(pos.share_balance, shares);
+    // 10 of 40 deposited: 25 % = 2_500 bps.
+    assert_eq!(pos.share_percentage, 2_500);
+    assert_eq!(pos.total_deposited, 10_000_000);
+    assert_eq!(pos.total_yield_claimed, 0);
+    assert_eq!(pos.pending_yield, 0);
+    assert_eq!(pos.estimated_redemption_value, vault.preview_redeem(&shares));
+    assert_eq!(pos.estimated_redemption_value, 10_000_000);
+    assert_eq!(pos.last_interaction_epoch, epoch_at_deposit);
+    assert!(!pos.has_pending_redemption);
+}
+
+#[test]
+fn test_get_user_position_with_pending_yield_and_open_redemption() {
+    let ctx = setup_with_kyc_bypass();
+    let user_b = Address::generate(&ctx.env);
+    pos_deposit(&ctx, &ctx.user, 10_000_000);
+    pos_deposit(&ctx, &user_b, 30_000_000);
+    pos_activate(&ctx);
+    pos_distribute_yield(&ctx, 4_000_000);
+
+    // Open an early-redemption request for part of the position.
+    ctx.vault().request_early_redemption(&ctx.user, &4_000_000);
+
+    let vault = ctx.vault();
+    let pos = vault.get_user_position(&ctx.user);
+    let shares = vault.balance(&ctx.user);
+    let supply = vault.total_supply();
+    let pending = vault.pending_yield(&ctx.user);
+
+    assert_eq!(pos.share_balance, shares);
+    assert_eq!(pos.share_percentage, shares * 10_000 / supply);
+    assert_eq!(pos.total_deposited, 10_000_000);
+    assert_eq!(pos.total_yield_claimed, 0);
+    // 25 % of the 4 USDC distribution is owed and unclaimed.
+    assert!(pos.pending_yield > 0);
+    assert_eq!(pos.pending_yield, pending);
+    assert_eq!(
+        pos.estimated_redemption_value,
+        vault.preview_redeem(&shares) + pending
+    );
+    assert_eq!(pos.last_interaction_epoch, vault.current_epoch());
+    assert!(pos.has_pending_redemption);
+}
