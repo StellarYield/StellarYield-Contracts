@@ -39,6 +39,10 @@ mod test_deposit_limits;
 #[cfg(test)]
 mod test_dust_preview;
 #[cfg(test)]
+mod test_timelock;
+#[cfg(test)]
+mod test_timelock_action_status;
+#[cfg(test)]
 mod test_timelock_errors;
 #[cfg(test)]
 mod test_epoch_activity;
@@ -70,6 +74,8 @@ mod test_lock_up;
 mod test_monitoring;
 #[cfg(test)]
 mod test_multiple_deposit_times;
+#[cfg(test)]
+mod test_emergency_pro_rata;
 #[cfg(test)]
 mod test_multisig_emergency;
 #[cfg(test)]
