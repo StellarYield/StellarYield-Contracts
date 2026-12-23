@@ -2,6 +2,54 @@
 
 TypeScript helpers for interacting with **StellarYield** Soroban contracts: the **Single RWA Vault** and **Vault Factory**. It wraps `@stellar/stellar-sdk` with typed parameters, transaction builders, simulation helpers, Freighter signing, and event parsing.
 
+## Error handling
+
+Soroban contract failures can surface as thrown strings or `Error` objects
+containing `Error(Contract, #N)`. Catch the failed contract call, extract that
+code, and pass it to `describeContractError` to turn it into a readable SDK
+message:
+
+```typescript
+import { describeContractError } from "@stellaryield/sdk";
+
+function contractCode(message: string): number | undefined {
+  const match = message.match(/Error\(Contract,\s*#(\d+)\)/);
+  return match ? Number(match[1]) : undefined;
+}
+
+async function runContractCall(contractCall: () => Promise<unknown>) {
+  try {
+    return await contractCall();
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : typeof error === "string"
+          ? error
+          : String(error);
+    const code = contractCode(message);
+
+    if (code !== undefined) {
+      const description =
+        describeContractError(code) ?? `Contract rejected the call (error #${code}).`;
+      throw new Error(description);
+    }
+
+    throw error;
+  }
+}
+
+// Runnable demonstration: wrap your actual SDK/RPC/Soroban call here.
+await runContractCall(async () => {
+  throw new Error("Error(Contract, #11)");
+});
+```
+
+If `describeContractError` returns `undefined`, the code is not in the SDK's
+vault error table. Preserve and report the numeric code rather than assuming a
+vault variant. Contract error code definitions are documented in
+[docs/contract-error-codes.md](../docs/contract-error-codes.md).
+
 ## Install
 
 ```bash
