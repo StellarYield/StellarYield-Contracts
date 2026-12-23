@@ -359,3 +359,144 @@ fn test_cancel_funding_requires_operator() {
     ctx.env.ledger().with_mut(|li| li.timestamp = deadline + 1);
     vault.cancel_funding(&ctx.user); // non-operator — must panic
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1522 cancel_funding: authorization, state guard, `funding_cancelled` event
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn contract_error(code: u32) -> soroban_sdk::Error {
+    soroban_sdk::Error::from_contract_error(code)
+}
+
+/// Deposit below target and move past the deadline so cancel_funding is allowed.
+fn ready_to_cancel(deadline: u64) -> Ctx {
+    let ctx = deploy(deadline);
+    ctx.asset().mint(&ctx.user, &10_000_000i128);
+    ctx.vault().deposit(&ctx.user, &10_000_000i128, &ctx.user);
+    ctx.env.ledger().with_mut(|li| li.timestamp = deadline + 1);
+    ctx
+}
+
+#[test]
+fn test_cancel_funding_rejects_unauthorized_callers() {
+    let ctx = ready_to_cancel(1_000);
+    let vault = ctx.vault();
+    let stranger = Address::generate(&ctx.env);
+
+    // Neither a depositor nor an unrelated address holds LifecycleManager.
+    for caller in [ctx.user.clone(), stranger] {
+        assert_eq!(
+            vault.try_cancel_funding(&caller),
+            Err(Ok(contract_error(3))), // NotOperator
+        );
+    }
+    // Nothing changed: still Funding, so the admin can still cancel.
+    assert_eq!(vault.vault_state(), VaultState::Funding);
+    vault.cancel_funding(&ctx.admin);
+    assert_eq!(vault.vault_state(), VaultState::Cancelled);
+}
+
+#[test]
+fn test_cancel_funding_requires_caller_auth() {
+    let ctx = ready_to_cancel(1_000);
+    // Drop the blanket mock: the admin has not signed this call.
+    ctx.env.set_auths(&[]);
+    assert!(ctx.vault().try_cancel_funding(&ctx.admin).is_err());
+    assert_eq!(ctx.vault().vault_state(), VaultState::Funding);
+}
+
+#[test]
+fn test_cancel_funding_rejected_outside_funding_state() {
+    let ctx = ready_to_cancel(1_000);
+    let vault = ctx.vault();
+
+    // Cancelled: a second cancel is rejected with InvalidVaultState (#5).
+    vault.cancel_funding(&ctx.admin);
+    assert_eq!(vault.try_cancel_funding(&ctx.admin), Err(Ok(contract_error(5))));
+    assert_eq!(vault.vault_state(), VaultState::Cancelled);
+
+    // Active: activate before the deadline, then try to cancel after it.
+    let ctx2 = deploy(1_000);
+    let vault2 = ctx2.vault();
+    ctx2.asset().mint(&ctx2.user, &100_000_000i128);
+    vault2.deposit(&ctx2.user, &100_000_000i128, &ctx2.user);
+    vault2.activate_vault(&ctx2.admin);
+    ctx2.env.ledger().with_mut(|li| li.timestamp = 1_001);
+    assert_eq!(vault2.try_cancel_funding(&ctx2.admin), Err(Ok(contract_error(5))));
+    assert_eq!(vault2.vault_state(), VaultState::Active);
+}
+
+#[test]
+fn test_cancel_funding_emits_funding_cancelled_event() {
+    use soroban_sdk::{symbol_short, testutils::Events as _, IntoVal, Val};
+
+    let ctx = ready_to_cancel(1_000);
+    ctx.vault().cancel_funding(&ctx.admin);
+
+    let expected_topics: soroban_sdk::Vec<Val> = (symbol_short!("fund_cxl"),).into_val(&ctx.env);
+    let matching: std::vec::Vec<_> = ctx
+        .env
+        .events()
+        .all()
+        .iter()
+        .filter(|(contract, topics, _)| contract == &ctx.vault_id && topics == &expected_topics)
+        .collect();
+    assert_eq!(matching.len(), 1, "exactly one funding_cancelled event");
+    let ts: u64 = soroban_sdk::FromVal::from_val(&ctx.env, &matching[0].2);
+    assert_eq!(ts, 1_001, "event carries the cancellation timestamp");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1523 refund twice after a cancelled funding round
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn test_second_refund_fails_and_transfers_nothing() {
+    let ctx = ready_to_cancel(1_000);
+    let vault = ctx.vault();
+
+    vault.cancel_funding(&ctx.admin);
+    assert_eq!(vault.refund(&ctx.user), 10_000_000i128);
+
+    let user_bal = ctx.asset().balance(&ctx.user);
+    let vault_bal = ctx.asset().balance(&ctx.vault_id);
+    let supply = vault.total_supply();
+
+    // Second call: NoSharesToRefund (#18), and no funds or shares move.
+    assert_eq!(vault.try_refund(&ctx.user), Err(Ok(contract_error(18))));
+    assert_eq!(ctx.asset().balance(&ctx.user), user_bal);
+    assert_eq!(ctx.asset().balance(&ctx.vault_id), vault_bal);
+    assert_eq!(vault.total_supply(), supply);
+    assert_eq!(vault.balance(&ctx.user), 0);
+}
+
+#[test]
+fn test_double_refund_does_not_block_other_depositors() {
+    let deadline = 1_000u64;
+    let ctx = deploy(deadline);
+    let vault = ctx.vault();
+    let user2 = Address::generate(&ctx.env);
+    let user3 = Address::generate(&ctx.env);
+
+    for (who, amount) in [(&ctx.user, 10_000_000i128), (&user2, 20_000_000), (&user3, 5_000_000)] {
+        ctx.asset().mint(who, &amount);
+        vault.deposit(who, &amount, who);
+    }
+    ctx.env.ledger().with_mut(|li| li.timestamp = deadline + 1);
+    vault.cancel_funding(&ctx.admin);
+
+    assert_eq!(vault.refund(&ctx.user), 10_000_000i128);
+    assert_eq!(vault.try_refund(&ctx.user), Err(Ok(contract_error(18))));
+
+    // The failed second refund left the others' funds intact.
+    let before2 = ctx.asset().balance(&user2);
+    assert_eq!(vault.refund(&user2), 20_000_000i128);
+    assert_eq!(ctx.asset().balance(&user2) - before2, 20_000_000i128);
+
+    let before3 = ctx.asset().balance(&user3);
+    assert_eq!(vault.refund(&user3), 5_000_000i128);
+    assert_eq!(ctx.asset().balance(&user3) - before3, 5_000_000i128);
+
+    assert_eq!(vault.total_supply(), 0);
+    assert_eq!(ctx.asset().balance(&ctx.vault_id), 0);
+}

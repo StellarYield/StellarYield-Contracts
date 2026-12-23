@@ -304,3 +304,73 @@ fn test_clear_multisig_re_enables_single_admin() {
     vault.emergency_withdraw(&admin, &recipient);
     assert_eq!(token.balance(&recipient), 3000);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1521 repeated approve_emergency_withdraw from the same signer
+// Documented behavior: a repeat approval is rejected with AlreadyApproved
+// (#44) and does not add to the approval count.
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn setup_3_of_3(
+    e: &Env,
+) -> (Address, MockTokenClient<'_>, SingleRWAVaultClient<'_>, Address, Address, Address) {
+    let (vault_id, token_id, _, admin) = make_vault(e);
+    let vault = SingleRWAVaultClient::new(e, &vault_id);
+    let token = MockTokenClient::new(e, &token_id);
+    let s1 = Address::generate(e);
+    let s2 = Address::generate(e);
+    let s3 = Address::generate(e);
+    let mut signers: Vec<Address> = Vec::new(e);
+    signers.push_back(s1.clone());
+    signers.push_back(s2.clone());
+    signers.push_back(s3.clone());
+    vault.set_emergency_signers(&admin, &signers, &3u32);
+    (vault_id, token, vault, s1, s2, s3)
+}
+
+#[test]
+fn test_repeat_approval_by_same_signer_is_rejected() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (_vault_id, _token, vault, s1, s2, _s3) = setup_3_of_3(&e);
+    let proposal_id = vault.propose_emergency_withdraw(&s1, &Address::generate(&e));
+
+    vault.approve_emergency_withdraw(&s2, &proposal_id);
+    // Second approval from s2, and the proposer re-approving: both rejected.
+    assert_eq!(
+        vault.try_approve_emergency_withdraw(&s2, &proposal_id),
+        Err(Ok(soroban_sdk::Error::from_contract_error(44))) // AlreadyApproved
+    );
+    assert_eq!(
+        vault.try_approve_emergency_withdraw(&s1, &proposal_id),
+        Err(Ok(soroban_sdk::Error::from_contract_error(44)))
+    );
+}
+
+#[test]
+fn test_repeat_approvals_do_not_reach_threshold() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let (vault_id, token, vault, s1, s2, s3) = setup_3_of_3(&e);
+    let recipient = Address::generate(&e);
+    token.mint(&vault_id, &10_000);
+
+    let proposal_id = vault.propose_emergency_withdraw(&s1, &recipient);
+    vault.approve_emergency_withdraw(&s2, &proposal_id);
+    let _ = vault.try_approve_emergency_withdraw(&s2, &proposal_id);
+    let _ = vault.try_approve_emergency_withdraw(&s2, &proposal_id);
+
+    // Only 2 distinct signers so far: execution is still blocked.
+    assert_eq!(
+        vault.try_execute_emergency_withdraw(&s1, &proposal_id),
+        Err(Ok(soroban_sdk::Error::from_contract_error(43))) // ThresholdNotMet
+    );
+    assert_eq!(token.balance(&recipient), 0);
+    assert_eq!(token.balance(&vault_id), 10_000);
+
+    // The third distinct signer unlocks it.
+    vault.approve_emergency_withdraw(&s3, &proposal_id);
+    vault.execute_emergency_withdraw(&s1, &proposal_id);
+    assert_eq!(token.balance(&recipient), 10_000);
+    assert_eq!(token.balance(&vault_id), 0);
+}
