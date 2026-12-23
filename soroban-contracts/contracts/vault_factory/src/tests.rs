@@ -1657,3 +1657,171 @@ fn test_create_aggregator_vault_rejects_duplicate_name_symbol() {
     assert_eq!(res, Err(Ok(crate::errors::Error::VaultAlreadyExists)));
     assert_registry_unchanged(&client, &snapshot);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #1524 create_aggregator_vault / aggregator_vault
+// #1525 get_defaults_snapshot after set_defaults
+// #1526 list_vaults_by_status
+// #1528 remove_vault on an active vault
+// ─────────────────────────────────────────────────────────────────────────────
+
+fn factory_error(err: crate::errors::Error) -> soroban_sdk::Error {
+    soroban_sdk::Error::from_contract_error(err as u32)
+}
+
+#[test]
+fn test_create_aggregator_vault_fails_with_not_supported() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (factory_id, admin) = setup_factory(&env);
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+    let asset = Address::generate(&env);
+
+    let res = factory.try_create_aggregator_vault(
+        &admin,
+        &asset,
+        &String::from_str(&env, "Aggregator"),
+        &String::from_str(&env, "AGG"),
+    );
+    assert_eq!(res, Err(Ok(factory_error(crate::errors::Error::NotSupported))));
+    // Nothing was registered.
+    assert_eq!(factory.get_vault_count(), 0);
+    assert_eq!(factory.aggregator_vault(), None);
+}
+
+#[test]
+fn test_aggregator_vault_defaults_to_none() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (factory_id, _admin) = setup_factory(&env);
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+
+    // Documented default: `None` until an aggregator vault is configured.
+    assert_eq!(factory.aggregator_vault(), None);
+}
+
+#[test]
+fn test_defaults_snapshot_matches_constructor_and_tracks_set_defaults() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let admin = Address::generate(&env);
+    let asset = Address::generate(&env);
+    let zkme = Address::generate(&env);
+    let coop = Address::generate(&env);
+    let wasm_hash = BytesN::<32>::from_array(&env, &[7u8; 32]);
+    let factory_id = env.register(
+        VaultFactory,
+        (admin.clone(), asset.clone(), zkme.clone(), coop.clone(), wasm_hash.clone()),
+    );
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+
+    // Matches the constructor values (fee defaults to 200 bps).
+    let snap = factory.get_defaults_snapshot();
+    assert_eq!(snap.default_asset, asset);
+    assert_eq!(snap.zkme_verifier, zkme);
+    assert_eq!(snap.cooperator, coop);
+    assert_eq!(snap.fee_bps, 200u32);
+    assert_eq!(snap.vault_wasm_hash, wasm_hash);
+
+    // set_defaults changes asset, verifier and cooperator; the snapshot
+    // reflects every one of them and leaves fee and wasm hash untouched.
+    let asset2 = Address::generate(&env);
+    let zkme2 = Address::generate(&env);
+    let coop2 = Address::generate(&env);
+    factory.set_defaults(&admin, &asset2, &zkme2, &coop2);
+
+    let snap2 = factory.get_defaults_snapshot();
+    assert_eq!(snap2.default_asset, asset2);
+    assert_eq!(snap2.zkme_verifier, zkme2);
+    assert_eq!(snap2.cooperator, coop2);
+    assert_eq!(snap2.fee_bps, 200u32);
+    assert_eq!(snap2.vault_wasm_hash, wasm_hash);
+    // And agrees with the individual getters.
+    assert_eq!(snap2.default_asset, factory.default_asset());
+    assert_eq!(snap2.zkme_verifier, factory.default_zkme_verifier());
+    assert_eq!(snap2.cooperator, factory.default_cooperator());
+    assert_eq!(snap2.vault_wasm_hash, factory.vault_wasm_hash());
+}
+
+#[test]
+fn test_list_vaults_by_status_filters_after_set_vault_status() {
+    use crate::types::VaultStatus;
+    let env = Env::default();
+    env.mock_all_auths();
+    let (factory_id, admin) = setup_factory(&env);
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+
+    let v: std::vec::Vec<Address> = (0..5).map(|_| inject_vault(&env, &factory_id, true)).collect();
+    // Deactivate v1 and v3 through the public entry point.
+    factory.set_vault_status(&admin, &v[1], &false);
+    factory.set_vault_status(&admin, &v[3], &false);
+
+    let active = factory.list_vaults_by_status(&VaultStatus::Active, &0, &10);
+    let inactive = factory.list_vaults_by_status(&VaultStatus::Inactive, &0, &10);
+    assert_eq!(active.len(), 3);
+    assert_eq!(inactive.len(), 2);
+    for (i, addr) in [&v[0], &v[2], &v[4]].into_iter().enumerate() {
+        assert_eq!(&active.get(i as u32).unwrap(), addr);
+    }
+    assert_eq!(inactive.get(0).unwrap(), v[1]);
+    assert_eq!(inactive.get(1).unwrap(), v[3]);
+
+    // Re-activating moves a vault back.
+    factory.set_vault_status(&admin, &v[1], &true);
+    assert_eq!(factory.list_vaults_by_status(&VaultStatus::Active, &0, &10).len(), 4);
+    let inactive = factory.list_vaults_by_status(&VaultStatus::Inactive, &0, &10);
+    assert_eq!(inactive.len(), 1);
+    assert_eq!(inactive.get(0).unwrap(), v[3]);
+}
+
+#[test]
+fn test_list_vaults_by_status_pagination_and_offset_past_end() {
+    use crate::types::VaultStatus;
+    let env = Env::default();
+    env.mock_all_auths();
+    let (factory_id, admin) = setup_factory(&env);
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+
+    let v: std::vec::Vec<Address> = (0..6).map(|_| inject_vault(&env, &factory_id, true)).collect();
+    factory.set_vault_status(&admin, &v[5], &false);
+
+    // Active set is v0..v4, paged in twos.
+    let p0 = factory.list_vaults_by_status(&VaultStatus::Active, &0, &2);
+    let p1 = factory.list_vaults_by_status(&VaultStatus::Active, &2, &2);
+    let p2 = factory.list_vaults_by_status(&VaultStatus::Active, &4, &2);
+    assert_eq!((p0.len(), p1.len(), p2.len()), (2, 2, 1));
+    assert_eq!(p0.get(0).unwrap(), v[0]);
+    assert_eq!(p0.get(1).unwrap(), v[1]);
+    assert_eq!(p1.get(0).unwrap(), v[2]);
+    assert_eq!(p1.get(1).unwrap(), v[3]);
+    assert_eq!(p2.get(0).unwrap(), v[4]);
+
+    // Offset past the end of the filtered set: empty, not an error.
+    assert_eq!(factory.list_vaults_by_status(&VaultStatus::Active, &5, &2).len(), 0);
+    assert_eq!(factory.list_vaults_by_status(&VaultStatus::Inactive, &1, &10).len(), 0);
+    assert_eq!(factory.list_vaults_by_status(&VaultStatus::Active, &u32::MAX, &10).len(), 0);
+    // limit 0 returns nothing.
+    assert_eq!(factory.list_vaults_by_status(&VaultStatus::Active, &0, &0).len(), 0);
+    // Offset is counted within the filtered set, not the whole registry.
+    let only_inactive = factory.list_vaults_by_status(&VaultStatus::Inactive, &0, &10);
+    assert_eq!(only_inactive.len(), 1);
+    assert_eq!(only_inactive.get(0).unwrap(), v[5]);
+}
+
+#[test]
+fn test_remove_vault_rejects_active_vault() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let (factory_id, admin) = setup_factory(&env);
+    let factory = VaultFactoryClient::new(&env, &factory_id);
+    let vault = inject_vault(&env, &factory_id, true);
+
+    let res = factory.try_remove_vault(&admin, &vault);
+    assert_eq!(res, Err(Ok(factory_error(crate::errors::Error::VaultIsActive))));
+
+    // Still listed and still registered afterwards.
+    assert!(factory.get_all_vaults().contains(&vault));
+    assert!(factory.is_registered_vault(&vault));
+    assert!(factory.get_vault_info(&vault).is_some());
+    assert_eq!(factory.get_vault_count(), 1);
+}
