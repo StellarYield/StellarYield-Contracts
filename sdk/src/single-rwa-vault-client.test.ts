@@ -108,3 +108,26 @@ describe("SingleRwaVaultClient timelock actions", () => {
     });
   });
 });
+
+describe("SingleRwaVaultClient transfer exemptions", () => {
+  const client = new SingleRwaVaultClient(CONTRACT_ID);
+
+  it("setTransferExempt invokes set_transfer_exempt with caller, address, and exempt", () => {
+    const { method, args } = invoked(client.setTransferExempt(ADDR, ADDR, true));
+    expect(method).toBe("set_transfer_exempt");
+    expect([String(args[0]), String(args[1]), args[2]]).toEqual([ADDR, ADDR, true]);
+  });
+
+  it("isTransferExempt invokes is_transfer_exempt with address", () => {
+    const { method, args } = invoked(client.isTransferExempt(ADDR));
+    expect(method).toBe("is_transfer_exempt");
+    expect(args.map(String)).toEqual([ADDR]);
+  });
+
+  it("getTransferExemptAddresses invokes get_transfer_exempt_addresses without arguments", () => {
+    expect(invoked(client.getTransferExemptAddresses())).toEqual({
+      method: "get_transfer_exempt_addresses",
+      args: [],
+    });
+  });
+});

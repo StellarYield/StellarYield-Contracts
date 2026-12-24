@@ -309,6 +309,20 @@ export class SingleRwaVaultClient {
       nativeToScVal(enabled),
     );
   }
+  setTransferExempt(caller: string, address: string, exempt: boolean): SorobanOperation {
+    return this.call(
+      "set_transfer_exempt",
+      scAddress(caller),
+      scAddress(address),
+      nativeToScVal(exempt),
+    );
+  }
+  isTransferExempt(address: string): SorobanOperation {
+    return this.call("is_transfer_exempt", scAddress(address));
+  }
+  getTransferExemptAddresses(): SorobanOperation {
+    return this.call("get_transfer_exempt_addresses");
+  }
   pause(caller: string, reason: string): SorobanOperation {
     return this.call("pause", scAddress(caller), nativeToScVal(reason));
   }
