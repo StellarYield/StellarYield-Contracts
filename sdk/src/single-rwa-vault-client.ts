@@ -1,7 +1,6 @@
 import { Contract, nativeToScVal } from "@stellar/stellar-sdk";
 import { xdr } from "@stellar/stellar-sdk";
-import { scAddress, scI128, scU32, scU64 } from "./encode.js";
-import type { ActionType } from "./types.js";
+import { scAddress, scI128, scString, scU32, scU64 } from "./encode.js";
 import type { SorobanOperation } from "./transaction.js";
 
 /**
@@ -443,24 +442,50 @@ export class SingleRwaVaultClient {
     return this.call("total_supply");
   }
 
-  freezeFlags(): SorobanOperation {
-    return this.call("freeze_flags");
+  // --- Activity views (#1552) ---
+  getEpochActivity(epoch: number): SorobanOperation {
+    return this.call("get_epoch_activity", scU32(epoch));
+  }
+  getLifetimeActivity(): SorobanOperation {
+    return this.call("get_lifetime_activity");
+  }
+  lastInteractionEpoch(user: string): SorobanOperation {
+    return this.call("last_interaction_epoch", scAddress(user));
   }
 
-  setFreezeFlags(caller: string, flags: number): SorobanOperation {
-    return this.call("set_freeze_flags", scAddress(caller), scU32(flags));
+  // --- Fee views (#1551) ---
+  operatorFeeBps(): SorobanOperation {
+    return this.call("operator_fee_bps");
+  }
+  estimateEarlyRedemptionFee(shares: bigint): SorobanOperation {
+    return this.call("estimate_early_redemption_fee", scI128(shares));
   }
 
-  emergencyEnableProRata(caller: string): SorobanOperation {
-    return this.call("emergency_enable_pro_rata", scAddress(caller));
+  // --- Yield shortfall & funding target (#1550) ---
+  resolveYieldShortfall(caller: string, user: string, amount: bigint): SorobanOperation {
+    return this.call("resolve_yield_shortfall", scAddress(caller), scAddress(user), scI128(amount));
+  }
+  setFundingTargetWithReason(caller: string, target: bigint, reason: string): SorobanOperation {
+    return this.call("set_funding_target_with_reason", scAddress(caller), scI128(target), scString(reason));
   }
 
-  emergencyClaim(caller: string): SorobanOperation {
-    return this.call("emergency_claim", scAddress(caller));
+  // --- Emergency multisig (#1548) ---
+  setEmergencySigners(caller: string, signers: string[], threshold: number): SorobanOperation {
+    return this.call(
+      "set_emergency_signers",
+      scAddress(caller),
+      xdr.ScVal.scvVec(signers.map((s) => scAddress(s))),
+      scU32(threshold),
+    );
   }
-
-  pendingEmergencyClaim(user: string): SorobanOperation {
-    return this.call("pending_emergency_claim", scAddress(user));
+  proposeEmergencyWithdraw(caller: string, recipient: string): SorobanOperation {
+    return this.call("propose_emergency_withdraw", scAddress(caller), scAddress(recipient));
+  }
+  approveEmergencyWithdraw(caller: string, proposalId: number): SorobanOperation {
+    return this.call("approve_emergency_withdraw", scAddress(caller), scU32(proposalId));
+  }
+  executeEmergencyWithdraw(caller: string, proposalId: number): SorobanOperation {
+    return this.call("execute_emergency_withdraw", scAddress(caller), scU32(proposalId));
   }
 
   /** Low-level escape hatch. */

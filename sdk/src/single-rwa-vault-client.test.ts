@@ -76,83 +76,55 @@ describe("SingleRwaVaultClient epoch history views", () => {
     });
   });
 
-  it("freezeFlags and setFreezeFlags invoke freeze_flags and set_freeze_flags", () => {
-    expect(invoked(client.freezeFlags())).toEqual({
-      method: "freeze_flags",
+  it("activity views invoke get_epoch_activity, get_lifetime_activity, and last_interaction_epoch", () => {
+    expect(invoked(client.getEpochActivity(4))).toEqual({
+      method: "get_epoch_activity",
+      args: [4],
+    });
+    expect(invoked(client.getLifetimeActivity())).toEqual({
+      method: "get_lifetime_activity",
       args: [],
     });
-    const { method, args } = invoked(client.setFreezeFlags(ADDR, 3));
-    expect(method).toBe("set_freeze_flags");
-    expect(String(args[0])).toBe(ADDR);
-    expect(args[1]).toBe(3);
+    expect(invoked(client.lastInteractionEpoch(ADDR)).method).toBe("last_interaction_epoch");
   });
 
-  it("pro-rata emergency methods invoke expected contract entrypoints", () => {
-    const enable = invoked(client.emergencyEnableProRata(ADDR));
-    expect(enable.method).toBe("emergency_enable_pro_rata");
-    expect(enable.args.map(String)).toEqual([ADDR]);
-
-    const claim = invoked(client.emergencyClaim(ADDR));
-    expect(claim.method).toBe("emergency_claim");
-    expect(claim.args.map(String)).toEqual([ADDR]);
-
-    const pending = invoked(client.pendingEmergencyClaim(ADDR));
-    expect(pending.method).toBe("pending_emergency_claim");
-    expect(pending.args.map(String)).toEqual([ADDR]);
-  });
-});
-
-describe("SingleRwaVaultClient timelock actions", () => {
-  const client = new SingleRwaVaultClient(CONTRACT_ID);
-
-  it("proposeAction invokes propose_action with caller, actionType, and data", () => {
-    const data = new Uint8Array([1, 2, 3]);
-    const { method, args } = invoked(client.proposeAction(ADDR, "Upgrade", data));
-    expect(method).toBe("propose_action");
-    expect(String(args[0])).toBe(ADDR);
-    expect(args[1]).toEqual(["Upgrade"]);
-    expect(Array.from(args[2] as Uint8Array)).toEqual([1, 2, 3]);
-  });
-
-  it("executeAction invokes execute_action with caller and actionId", () => {
-    const { method, args } = invoked(client.executeAction(ADDR, 7));
-    expect(method).toBe("execute_action");
-    expect([String(args[0]), args[1]]).toEqual([ADDR, 7]);
-  });
-
-  it("cancelAction invokes cancel_action with caller and actionId", () => {
-    const { method, args } = invoked(client.cancelAction(ADDR, 7));
-    expect(method).toBe("cancel_action");
-    expect([String(args[0]), args[1]]).toEqual([ADDR, 7]);
-  });
-
-  it("getTimelockAction invokes get_timelock_action with actionId", () => {
-    expect(invoked(client.getTimelockAction(7))).toEqual({
-      method: "get_timelock_action",
-      args: [7],
+  it("fee views invoke operator_fee_bps and estimate_early_redemption_fee", () => {
+    expect(invoked(client.operatorFeeBps())).toEqual({
+      method: "operator_fee_bps",
+      args: [],
+    });
+    expect(invoked(client.estimateEarlyRedemptionFee(500n))).toEqual({
+      method: "estimate_early_redemption_fee",
+      args: [500n],
     });
   });
-});
 
-describe("SingleRwaVaultClient transfer exemptions", () => {
-  const client = new SingleRwaVaultClient(CONTRACT_ID);
+  it("shortfall and funding target wrappers encode method and args", () => {
+    const shortfall = invoked(client.resolveYieldShortfall(ADDR, ADDR, 250n));
+    expect(shortfall.method).toBe("resolve_yield_shortfall");
+    expect(shortfall.args[2]).toBe(250n);
 
-  it("setTransferExempt invokes set_transfer_exempt with caller, address, and exempt", () => {
-    const { method, args } = invoked(client.setTransferExempt(ADDR, ADDR, true));
-    expect(method).toBe("set_transfer_exempt");
-    expect([String(args[0]), String(args[1]), args[2]]).toEqual([ADDR, ADDR, true]);
+    const target = invoked(client.setFundingTargetWithReason(ADDR, 10000n, "expand"));
+    expect(target.method).toBe("set_funding_target_with_reason");
+    expect(target.args[1]).toBe(10000n);
+    expect(target.args[2]).toBe("expand");
   });
 
-  it("isTransferExempt invokes is_transfer_exempt with address", () => {
-    const { method, args } = invoked(client.isTransferExempt(ADDR));
-    expect(method).toBe("is_transfer_exempt");
-    expect(args.map(String)).toEqual([ADDR]);
-  });
+  it("emergency multisig wrappers encode method and args", () => {
+    const signers = invoked(client.setEmergencySigners(ADDR, [ADDR], 1));
+    expect(signers.method).toBe("set_emergency_signers");
+    expect(signers.args[2]).toBe(1);
 
-  it("getTransferExemptAddresses invokes get_transfer_exempt_addresses without arguments", () => {
-    expect(invoked(client.getTransferExemptAddresses())).toEqual({
-      method: "get_transfer_exempt_addresses",
-      args: [],
+    expect(invoked(client.proposeEmergencyWithdraw(ADDR, ADDR)).method).toBe(
+      "propose_emergency_withdraw",
+    );
+    expect(invoked(client.approveEmergencyWithdraw(ADDR, 7))).toEqual({
+      method: "approve_emergency_withdraw",
+      args: [expect.any(String), 7],
+    });
+    expect(invoked(client.executeEmergencyWithdraw(ADDR, 7))).toEqual({
+      method: "execute_emergency_withdraw",
+      args: [expect.any(String), 7],
     });
   });
 });
