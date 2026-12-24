@@ -160,3 +160,15 @@ export interface EpochData {
 
 /** Result of `get_epoch_range`: `EpochData` for each epoch in the requested range. */
 export type EpochRange = EpochData[];
+
+/** `single_rwa_vault::EpochActivity` */
+export interface EpochActivity {
+  deposits_count: number;
+  deposits_volume: bigint;
+  withdrawals_count: number;
+  withdrawals_volume: bigint;
+  transfers_count: number;
+  transfers_volume: bigint;
+  redemptions_count: number;
+  redemptions_volume: bigint;
+}

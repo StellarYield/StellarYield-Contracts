@@ -407,6 +407,17 @@ export class SingleRwaVaultClient {
     return this.call("total_supply");
   }
 
+  // --- Activity views (#1552) ---
+  getEpochActivity(epoch: number): SorobanOperation {
+    return this.call("get_epoch_activity", scU32(epoch));
+  }
+  getLifetimeActivity(): SorobanOperation {
+    return this.call("get_lifetime_activity");
+  }
+  lastInteractionEpoch(user: string): SorobanOperation {
+    return this.call("last_interaction_epoch", scAddress(user));
+  }
+
   /** Low-level escape hatch. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.call(method, ...args);

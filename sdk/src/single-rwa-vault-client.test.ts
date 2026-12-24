@@ -75,4 +75,16 @@ describe("SingleRwaVaultClient epoch history views", () => {
       args: [2],
     });
   });
+
+  it("activity views invoke get_epoch_activity, get_lifetime_activity, and last_interaction_epoch", () => {
+    expect(invoked(client.getEpochActivity(4))).toEqual({
+      method: "get_epoch_activity",
+      args: [4],
+    });
+    expect(invoked(client.getLifetimeActivity())).toEqual({
+      method: "get_lifetime_activity",
+      args: [],
+    });
+    expect(invoked(client.lastInteractionEpoch(ADDR)).method).toBe("last_interaction_epoch");
+  });
 });
