@@ -109,4 +109,22 @@ describe("SingleRwaVaultClient epoch history views", () => {
     expect(target.args[1]).toBe(10000n);
     expect(target.args[2]).toBe("expand");
   });
+
+  it("emergency multisig wrappers encode method and args", () => {
+    const signers = invoked(client.setEmergencySigners(ADDR, [ADDR], 1));
+    expect(signers.method).toBe("set_emergency_signers");
+    expect(signers.args[2]).toBe(1);
+
+    expect(invoked(client.proposeEmergencyWithdraw(ADDR, ADDR)).method).toBe(
+      "propose_emergency_withdraw",
+    );
+    expect(invoked(client.approveEmergencyWithdraw(ADDR, 7))).toEqual({
+      method: "approve_emergency_withdraw",
+      args: [expect.any(String), 7],
+    });
+    expect(invoked(client.executeEmergencyWithdraw(ADDR, 7))).toEqual({
+      method: "execute_emergency_withdraw",
+      args: [expect.any(String), 7],
+    });
+  });
 });

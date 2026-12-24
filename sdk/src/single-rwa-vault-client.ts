@@ -434,6 +434,25 @@ export class SingleRwaVaultClient {
     return this.call("set_funding_target_with_reason", scAddress(caller), scI128(target), scString(reason));
   }
 
+  // --- Emergency multisig (#1548) ---
+  setEmergencySigners(caller: string, signers: string[], threshold: number): SorobanOperation {
+    return this.call(
+      "set_emergency_signers",
+      scAddress(caller),
+      xdr.ScVal.scvVec(signers.map((s) => scAddress(s))),
+      scU32(threshold),
+    );
+  }
+  proposeEmergencyWithdraw(caller: string, recipient: string): SorobanOperation {
+    return this.call("propose_emergency_withdraw", scAddress(caller), scAddress(recipient));
+  }
+  approveEmergencyWithdraw(caller: string, proposalId: number): SorobanOperation {
+    return this.call("approve_emergency_withdraw", scAddress(caller), scU32(proposalId));
+  }
+  executeEmergencyWithdraw(caller: string, proposalId: number): SorobanOperation {
+    return this.call("execute_emergency_withdraw", scAddress(caller), scU32(proposalId));
+  }
+
   /** Low-level escape hatch. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.call(method, ...args);
