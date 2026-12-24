@@ -273,4 +273,19 @@ describe("VaultFactoryClient", () => {
     expect(method).toBe("future_factory_method");
     expect(args).toEqual(["custom argument", 42]);
   });
+
+  it("listing views encode limit, type, and status arguments", () => {
+    expect(invoked(client.listRecentVaults(10))).toEqual({
+      method: "list_recent_vaults",
+      args: [10],
+    });
+    expect(invoked(client.listVaultsByType("SingleRwa", 0, 20))).toEqual({
+      method: "list_vaults_by_type",
+      args: [["SingleRwa"], 0, 20],
+    });
+    expect(invoked(client.listVaultsByStatus("Active", 5, 15))).toEqual({
+      method: "list_vaults_by_status",
+      args: [["Active"], 5, 15],
+    });
+  });
 });
