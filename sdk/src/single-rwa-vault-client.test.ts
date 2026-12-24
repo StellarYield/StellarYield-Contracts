@@ -87,4 +87,15 @@ describe("SingleRwaVaultClient epoch history views", () => {
     });
     expect(invoked(client.lastInteractionEpoch(ADDR)).method).toBe("last_interaction_epoch");
   });
+
+  it("fee views invoke operator_fee_bps and estimate_early_redemption_fee", () => {
+    expect(invoked(client.operatorFeeBps())).toEqual({
+      method: "operator_fee_bps",
+      args: [],
+    });
+    expect(invoked(client.estimateEarlyRedemptionFee(500n))).toEqual({
+      method: "estimate_early_redemption_fee",
+      args: [500n],
+    });
+  });
 });

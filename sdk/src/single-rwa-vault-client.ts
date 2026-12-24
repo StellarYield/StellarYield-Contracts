@@ -418,6 +418,14 @@ export class SingleRwaVaultClient {
     return this.call("last_interaction_epoch", scAddress(user));
   }
 
+  // --- Fee views (#1551) ---
+  operatorFeeBps(): SorobanOperation {
+    return this.call("operator_fee_bps");
+  }
+  estimateEarlyRedemptionFee(shares: bigint): SorobanOperation {
+    return this.call("estimate_early_redemption_fee", scI128(shares));
+  }
+
   /** Low-level escape hatch. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.call(method, ...args);

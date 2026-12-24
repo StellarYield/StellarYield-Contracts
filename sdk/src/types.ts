@@ -172,3 +172,11 @@ export interface EpochActivity {
   redemptions_count: number;
   redemptions_volume: bigint;
 }
+
+/** `single_rwa_vault::EarlyRedemptionFeePreview` */
+export interface EarlyRedemptionFeePreview {
+  gross_assets: bigint;
+  fee_amount: bigint;
+  net_assets: bigint;
+  fee_bps: number;
+}
