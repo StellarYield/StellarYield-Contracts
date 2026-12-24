@@ -160,3 +160,20 @@ export interface EpochData {
 
 /** Result of `get_epoch_range`: `EpochData` for each epoch in the requested range. */
 export type EpochRange = EpochData[];
+
+/** `single_rwa_vault::ActionType` */
+export type ActionType =
+  | "EmergencyWithdraw"
+  | "TransferAdmin"
+  | "Upgrade"
+  | "WasmHashUpdate";
+
+/** `single_rwa_vault::TimelockAction` */
+export interface TimelockAction {
+  action_type: ActionType;
+  data: Uint8Array;
+  proposed_at: bigint;
+  executable_at: bigint;
+  executed: boolean;
+  cancelled: boolean;
+}
