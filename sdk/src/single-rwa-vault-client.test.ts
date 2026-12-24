@@ -86,4 +86,18 @@ describe("SingleRwaVaultClient epoch history views", () => {
     expect(String(args[0])).toBe(ADDR);
     expect(args[1]).toBe(3);
   });
+
+  it("pro-rata emergency methods invoke expected contract entrypoints", () => {
+    const enable = invoked(client.emergencyEnableProRata(ADDR));
+    expect(enable.method).toBe("emergency_enable_pro_rata");
+    expect(enable.args.map(String)).toEqual([ADDR]);
+
+    const claim = invoked(client.emergencyClaim(ADDR));
+    expect(claim.method).toBe("emergency_claim");
+    expect(claim.args.map(String)).toEqual([ADDR]);
+
+    const pending = invoked(client.pendingEmergencyClaim(ADDR));
+    expect(pending.method).toBe("pending_emergency_claim");
+    expect(pending.args.map(String)).toEqual([ADDR]);
+  });
 });

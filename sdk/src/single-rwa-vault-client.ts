@@ -415,6 +415,18 @@ export class SingleRwaVaultClient {
     return this.call("set_freeze_flags", scAddress(caller), scU32(flags));
   }
 
+  emergencyEnableProRata(caller: string): SorobanOperation {
+    return this.call("emergency_enable_pro_rata", scAddress(caller));
+  }
+
+  emergencyClaim(caller: string): SorobanOperation {
+    return this.call("emergency_claim", scAddress(caller));
+  }
+
+  pendingEmergencyClaim(user: string): SorobanOperation {
+    return this.call("pending_emergency_claim", scAddress(user));
+  }
+
   /** Low-level escape hatch. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.call(method, ...args);
