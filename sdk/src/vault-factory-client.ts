@@ -1,6 +1,6 @@
 import { Address, Contract, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { encodeBatchVaultParams, encodeBytes32, scAddress } from "./encode.js";
-import type { BatchVaultParams, CreateVaultParams } from "./types.js";
+import { encodeBatchVaultParams, encodeBytes32, encodeEnumVariant, scAddress } from "./encode.js";
+import type { BatchVaultParams, CreateVaultParams, FactoryRole, VaultStatus, VaultType } from "./types.js";
 import type { SorobanOperation } from "./transaction.js";
 
 /**
@@ -220,6 +220,40 @@ export class VaultFactoryClient {
 
   defaultCooperator(): SorobanOperation {
     return this.c().call("default_cooperator");
+  }
+
+  listRecentVaults(limit: number): SorobanOperation {
+    return this.c().call("list_recent_vaults", nativeToScVal(limit, { type: "u32" }));
+  }
+
+  listVaultsByType(vaultType: VaultType, offset: number, limit: number): SorobanOperation {
+    return this.c().call(
+      "list_vaults_by_type",
+      encodeEnumVariant(vaultType),
+      nativeToScVal(offset, { type: "u32" }),
+      nativeToScVal(limit, { type: "u32" }),
+    );
+  }
+
+  listVaultsByStatus(status: VaultStatus, offset: number, limit: number): SorobanOperation {
+    return this.c().call(
+      "list_vaults_by_status",
+      encodeEnumVariant(status),
+      nativeToScVal(offset, { type: "u32" }),
+      nativeToScVal(limit, { type: "u32" }),
+    );
+  }
+
+  grantRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("grant_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
+  }
+
+  revokeRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("revoke_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
+  }
+
+  hasRole(addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("has_role", scAddress(addr), encodeEnumVariant(role));
   }
 
   /** Low-level escape hatch for forward compatibility. */
