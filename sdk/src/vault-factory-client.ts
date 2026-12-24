@@ -1,6 +1,6 @@
 import { Address, Contract, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { encodeBatchVaultParams, encodeBytes32, scAddress } from "./encode.js";
-import type { BatchVaultParams, CreateVaultParams } from "./types.js";
+import { encodeBatchVaultParams, encodeBytes32, encodeEnumVariant, scAddress } from "./encode.js";
+import type { BatchVaultParams, CreateVaultParams, FactoryRole, VaultStatus, VaultType } from "./types.js";
 import type { SorobanOperation } from "./transaction.js";
 
 /**
@@ -44,6 +44,17 @@ export class VaultFactoryClient {
   }): SorobanOperation {
     return this.c().call(
       "create_single_rwa_vault_full",
+      scAddress(input.caller),
+      encodeBatchVaultParams(input.params),
+    );
+  }
+
+  createSingleRwaVaultBatch(input: {
+    caller: string;
+    params: BatchVaultParams;
+  }): SorobanOperation {
+    return this.c().call(
+      "create_single_rwa_vault_batch",
       scAddress(input.caller),
       encodeBatchVaultParams(input.params),
     );
@@ -220,6 +231,22 @@ export class VaultFactoryClient {
 
   defaultCooperator(): SorobanOperation {
     return this.c().call("default_cooperator");
+  }
+
+  getVaultBrief(vault: string): SorobanOperation {
+    return this.c().call("get_vault_brief", scAddress(vault));
+  }
+
+  getFactoryAdminOverview(): SorobanOperation {
+    return this.c().call("get_factory_admin_overview");
+  }
+
+  getDefaultsSnapshot(): SorobanOperation {
+    return this.c().call("get_defaults_snapshot");
+  }
+
+  getRegistryStats(): SorobanOperation {
+    return this.c().call("get_registry_stats");
   }
 
   /** Low-level escape hatch for forward compatibility. */

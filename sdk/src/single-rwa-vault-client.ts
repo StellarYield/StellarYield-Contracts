@@ -308,6 +308,20 @@ export class SingleRwaVaultClient {
       nativeToScVal(enabled),
     );
   }
+  setTransferExempt(caller: string, address: string, exempt: boolean): SorobanOperation {
+    return this.call(
+      "set_transfer_exempt",
+      scAddress(caller),
+      scAddress(address),
+      nativeToScVal(exempt),
+    );
+  }
+  isTransferExempt(address: string): SorobanOperation {
+    return this.call("is_transfer_exempt", scAddress(address));
+  }
+  getTransferExemptAddresses(): SorobanOperation {
+    return this.call("get_transfer_exempt_addresses");
+  }
   pause(caller: string, reason: string): SorobanOperation {
     return this.call("pause", scAddress(caller), nativeToScVal(reason));
   }
@@ -319,6 +333,27 @@ export class SingleRwaVaultClient {
   }
   emergencyWithdraw(caller: string, recipient: string): SorobanOperation {
     return this.call("emergency_withdraw", scAddress(caller), scAddress(recipient));
+  }
+  proposeAction(
+    caller: string,
+    actionType: ActionType,
+    data: Uint8Array,
+  ): SorobanOperation {
+    return this.call(
+      "propose_action",
+      scAddress(caller),
+      xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(actionType)]),
+      nativeToScVal(data, { type: "bytes" }),
+    );
+  }
+  executeAction(caller: string, actionId: number): SorobanOperation {
+    return this.call("execute_action", scAddress(caller), scU32(actionId));
+  }
+  cancelAction(caller: string, actionId: number): SorobanOperation {
+    return this.call("cancel_action", scAddress(caller), scU32(actionId));
+  }
+  getTimelockAction(actionId: number): SorobanOperation {
+    return this.call("get_timelock_action", scU32(actionId));
   }
 
   // --- View ---

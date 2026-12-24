@@ -106,6 +106,11 @@ export function scAddress(addr: string): xdr.ScVal {
   return Address.fromString(addr).toScVal();
 }
 
+/** Unit enum variant → Soroban `ScVal` (`scvVec([scvSymbol(variant)])`). */
+export function encodeEnumVariant(variant: string): xdr.ScVal {
+  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(variant)]);
+}
+
 /** `i128` values (amounts, shares). */
 export function scI128(n: bigint): xdr.ScVal {
   return nativeToScVal(n, { type: "i128" });

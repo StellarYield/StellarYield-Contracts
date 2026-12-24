@@ -14,6 +14,17 @@ export type VaultState =
 /** `vault_factory::VaultType` */
 export type VaultType = "SingleRwa" | "Aggregator";
 
+/** `vault_factory::VaultStatus` */
+export type VaultStatus = "Active" | "Inactive";
+
+/** `vault_factory::Role` */
+export type FactoryRole =
+  | "YieldOperator"
+  | "LifecycleManager"
+  | "ComplianceOfficer"
+  | "TreasuryManager"
+  | "FullOperator";
+
 /** `single_rwa_vault::InitParams` */
 export interface InitParams {
   asset: string;

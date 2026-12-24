@@ -273,4 +273,41 @@ describe("VaultFactoryClient", () => {
     expect(method).toBe("future_factory_method");
     expect(args).toEqual(["custom argument", 42]);
   });
+
+  it("createSingleRwaVaultBatch invokes create_single_rwa_vault_batch with caller and encoded params", () => {
+    const { method, args } = invoked(client.createSingleRwaVaultBatch({
+      caller: ADDR,
+      params: BATCH_PARAMS,
+    }));
+    expect(method).toBe("create_single_rwa_vault_batch");
+    expect(String(args[0])).toBe(ADDR);
+    expectBatchVaultFields(args[1], BATCH_PARAMS);
+  });
+
+  it("getVaultBrief invokes get_vault_brief with the vault address", () => {
+    const { method, args } = invoked(client.getVaultBrief(ADDR));
+    expect(method).toBe("get_vault_brief");
+    expect(args.map(String)).toEqual([ADDR]);
+  });
+
+  it("getFactoryAdminOverview invokes get_factory_admin_overview without arguments", () => {
+    expect(invoked(client.getFactoryAdminOverview())).toEqual({
+      method: "get_factory_admin_overview",
+      args: [],
+    });
+  });
+
+  it("getDefaultsSnapshot invokes get_defaults_snapshot without arguments", () => {
+    expect(invoked(client.getDefaultsSnapshot())).toEqual({
+      method: "get_defaults_snapshot",
+      args: [],
+    });
+  });
+
+  it("getRegistryStats invokes get_registry_stats without arguments", () => {
+    expect(invoked(client.getRegistryStats())).toEqual({
+      method: "get_registry_stats",
+      args: [],
+    });
+  });
 });
