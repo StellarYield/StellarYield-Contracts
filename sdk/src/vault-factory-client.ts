@@ -1,6 +1,6 @@
 import { Address, Contract, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { encodeBatchVaultParams, encodeBytes32, scAddress } from "./encode.js";
-import type { BatchVaultParams, CreateVaultParams } from "./types.js";
+import { encodeBatchVaultParams, encodeBytes32, encodeEnumVariant, scAddress } from "./encode.js";
+import type { BatchVaultParams, CreateVaultParams, FactoryRole, VaultStatus, VaultType } from "./types.js";
 import type { SorobanOperation } from "./transaction.js";
 
 /**

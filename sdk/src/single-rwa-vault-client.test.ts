@@ -75,6 +75,31 @@ describe("SingleRwaVaultClient epoch history views", () => {
       args: [2],
     });
   });
+
+  it("freezeFlags and setFreezeFlags invoke freeze_flags and set_freeze_flags", () => {
+    expect(invoked(client.freezeFlags())).toEqual({
+      method: "freeze_flags",
+      args: [],
+    });
+    const { method, args } = invoked(client.setFreezeFlags(ADDR, 3));
+    expect(method).toBe("set_freeze_flags");
+    expect(String(args[0])).toBe(ADDR);
+    expect(args[1]).toBe(3);
+  });
+
+  it("pro-rata emergency methods invoke expected contract entrypoints", () => {
+    const enable = invoked(client.emergencyEnableProRata(ADDR));
+    expect(enable.method).toBe("emergency_enable_pro_rata");
+    expect(enable.args.map(String)).toEqual([ADDR]);
+
+    const claim = invoked(client.emergencyClaim(ADDR));
+    expect(claim.method).toBe("emergency_claim");
+    expect(claim.args.map(String)).toEqual([ADDR]);
+
+    const pending = invoked(client.pendingEmergencyClaim(ADDR));
+    expect(pending.method).toBe("pending_emergency_claim");
+    expect(pending.args.map(String)).toEqual([ADDR]);
+  });
 });
 
 describe("SingleRwaVaultClient timelock actions", () => {
