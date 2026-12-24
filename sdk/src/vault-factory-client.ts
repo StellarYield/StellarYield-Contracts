@@ -233,6 +233,22 @@ export class VaultFactoryClient {
     return this.c().call("default_cooperator");
   }
 
+  getVaultBrief(vault: string): SorobanOperation {
+    return this.c().call("get_vault_brief", scAddress(vault));
+  }
+
+  getFactoryAdminOverview(): SorobanOperation {
+    return this.c().call("get_factory_admin_overview");
+  }
+
+  getDefaultsSnapshot(): SorobanOperation {
+    return this.c().call("get_defaults_snapshot");
+  }
+
+  getRegistryStats(): SorobanOperation {
+    return this.c().call("get_registry_stats");
+  }
+
   /** Low-level escape hatch for forward compatibility. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.c().call(method, ...args);

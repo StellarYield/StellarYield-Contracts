@@ -177,3 +177,39 @@ export interface TimelockAction {
   executed: boolean;
   cancelled: boolean;
 }
+
+/** `vault_factory::VaultBrief` */
+export interface VaultBrief {
+  name: string;
+  symbol: string;
+  asset: string;
+  active: boolean;
+  created_at: bigint;
+}
+
+/** `vault_factory::FactoryAdminOverview` */
+export interface FactoryAdminOverview {
+  admin: string;
+  default_asset: string;
+  default_zkme_verifier: string;
+  default_cooperator: string;
+  vault_wasm_hash: Uint8Array;
+  default_fee_bps: number;
+  vault_count: number;
+}
+
+/** `vault_factory::FactoryDefaultsSnapshot` */
+export interface FactoryDefaultsSnapshot {
+  default_asset: string;
+  zkme_verifier: string;
+  cooperator: string;
+  fee_bps: number;
+  vault_wasm_hash: Uint8Array;
+}
+
+/** `vault_factory::RegistryStats` */
+export interface RegistryStats {
+  total_vaults: number;
+  active_vaults: number;
+  latest_vault?: string | null;
+}
