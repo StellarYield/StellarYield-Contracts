@@ -49,6 +49,17 @@ export class VaultFactoryClient {
     );
   }
 
+  createSingleRwaVaultBatch(input: {
+    caller: string;
+    params: BatchVaultParams;
+  }): SorobanOperation {
+    return this.c().call(
+      "create_single_rwa_vault_batch",
+      scAddress(input.caller),
+      encodeBatchVaultParams(input.params),
+    );
+  }
+
   batchCreateVaults(input: {
     caller: string;
     params: BatchVaultParams[];

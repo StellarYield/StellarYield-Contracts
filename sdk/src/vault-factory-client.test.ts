@@ -273,4 +273,14 @@ describe("VaultFactoryClient", () => {
     expect(method).toBe("future_factory_method");
     expect(args).toEqual(["custom argument", 42]);
   });
+
+  it("createSingleRwaVaultBatch invokes create_single_rwa_vault_batch with caller and encoded params", () => {
+    const { method, args } = invoked(client.createSingleRwaVaultBatch({
+      caller: ADDR,
+      params: BATCH_PARAMS,
+    }));
+    expect(method).toBe("create_single_rwa_vault_batch");
+    expect(String(args[0])).toBe(ADDR);
+    expectBatchVaultFields(args[1], BATCH_PARAMS);
+  });
 });
