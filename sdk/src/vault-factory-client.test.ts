@@ -288,4 +288,21 @@ describe("VaultFactoryClient", () => {
       args: [["Active"], 5, 15],
     });
   });
+
+  it("role management methods encode addresses and role variants", () => {
+    const grant = invoked(client.grantRole(ADDR, ADDR, "YieldOperator"));
+    expect(grant.method).toBe("grant_role");
+    expect(String(grant.args[0])).toBe(ADDR);
+    expect(String(grant.args[1])).toBe(ADDR);
+    expect(grant.args[2]).toEqual(["YieldOperator"]);
+
+    const revoke = invoked(client.revokeRole(ADDR, ADDR, "TreasuryManager"));
+    expect(revoke.method).toBe("revoke_role");
+    expect(revoke.args[2]).toEqual(["TreasuryManager"]);
+
+    const has = invoked(client.hasRole(ADDR, "FullOperator"));
+    expect(has.method).toBe("has_role");
+    expect(String(has.args[0])).toBe(ADDR);
+    expect(has.args[1]).toEqual(["FullOperator"]);
+  });
 });

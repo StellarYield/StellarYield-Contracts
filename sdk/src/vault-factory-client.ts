@@ -244,6 +244,18 @@ export class VaultFactoryClient {
     );
   }
 
+  grantRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("grant_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
+  }
+
+  revokeRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("revoke_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
+  }
+
+  hasRole(addr: string, role: FactoryRole): SorobanOperation {
+    return this.c().call("has_role", scAddress(addr), encodeEnumVariant(role));
+  }
+
   /** Low-level escape hatch for forward compatibility. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.c().call(method, ...args);
