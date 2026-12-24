@@ -407,6 +407,14 @@ export class SingleRwaVaultClient {
     return this.call("total_supply");
   }
 
+  freezeFlags(): SorobanOperation {
+    return this.call("freeze_flags");
+  }
+
+  setFreezeFlags(caller: string, flags: number): SorobanOperation {
+    return this.call("set_freeze_flags", scAddress(caller), scU32(flags));
+  }
+
   /** Low-level escape hatch. */
   invoke(method: string, ...args: xdr.ScVal[]): SorobanOperation {
     return this.call(method, ...args);

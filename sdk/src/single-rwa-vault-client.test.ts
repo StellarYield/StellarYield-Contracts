@@ -75,4 +75,15 @@ describe("SingleRwaVaultClient epoch history views", () => {
       args: [2],
     });
   });
+
+  it("freezeFlags and setFreezeFlags invoke freeze_flags and set_freeze_flags", () => {
+    expect(invoked(client.freezeFlags())).toEqual({
+      method: "freeze_flags",
+      args: [],
+    });
+    const { method, args } = invoked(client.setFreezeFlags(ADDR, 3));
+    expect(method).toBe("set_freeze_flags");
+    expect(String(args[0])).toBe(ADDR);
+    expect(args[1]).toBe(3);
+  });
 });
