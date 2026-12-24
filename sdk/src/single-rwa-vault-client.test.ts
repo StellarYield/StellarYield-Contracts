@@ -98,4 +98,15 @@ describe("SingleRwaVaultClient epoch history views", () => {
       args: [500n],
     });
   });
+
+  it("shortfall and funding target wrappers encode method and args", () => {
+    const shortfall = invoked(client.resolveYieldShortfall(ADDR, ADDR, 250n));
+    expect(shortfall.method).toBe("resolve_yield_shortfall");
+    expect(shortfall.args[2]).toBe(250n);
+
+    const target = invoked(client.setFundingTargetWithReason(ADDR, 10000n, "expand"));
+    expect(target.method).toBe("set_funding_target_with_reason");
+    expect(target.args[1]).toBe(10000n);
+    expect(target.args[2]).toBe("expand");
+  });
 });

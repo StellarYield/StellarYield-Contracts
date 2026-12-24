@@ -1,6 +1,6 @@
 import { Contract, nativeToScVal } from "@stellar/stellar-sdk";
 import { xdr } from "@stellar/stellar-sdk";
-import { scAddress, scI128, scU32, scU64 } from "./encode.js";
+import { scAddress, scI128, scString, scU32, scU64 } from "./encode.js";
 import type { SorobanOperation } from "./transaction.js";
 
 /**
@@ -424,6 +424,14 @@ export class SingleRwaVaultClient {
   }
   estimateEarlyRedemptionFee(shares: bigint): SorobanOperation {
     return this.call("estimate_early_redemption_fee", scI128(shares));
+  }
+
+  // --- Yield shortfall & funding target (#1550) ---
+  resolveYieldShortfall(caller: string, user: string, amount: bigint): SorobanOperation {
+    return this.call("resolve_yield_shortfall", scAddress(caller), scAddress(user), scI128(amount));
+  }
+  setFundingTargetWithReason(caller: string, target: bigint, reason: string): SorobanOperation {
+    return this.call("set_funding_target_with_reason", scAddress(caller), scI128(target), scString(reason));
   }
 
   /** Low-level escape hatch. */
