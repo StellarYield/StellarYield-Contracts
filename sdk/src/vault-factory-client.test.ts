@@ -274,35 +274,40 @@ describe("VaultFactoryClient", () => {
     expect(args).toEqual(["custom argument", 42]);
   });
 
-  it("listing views encode limit, type, and status arguments", () => {
-    expect(invoked(client.listRecentVaults(10))).toEqual({
-      method: "list_recent_vaults",
-      args: [10],
-    });
-    expect(invoked(client.listVaultsByType("SingleRwa", 0, 20))).toEqual({
-      method: "list_vaults_by_type",
-      args: [["SingleRwa"], 0, 20],
-    });
-    expect(invoked(client.listVaultsByStatus("Active", 5, 15))).toEqual({
-      method: "list_vaults_by_status",
-      args: [["Active"], 5, 15],
+  it("createSingleRwaVaultBatch invokes create_single_rwa_vault_batch with caller and encoded params", () => {
+    const { method, args } = invoked(client.createSingleRwaVaultBatch({
+      caller: ADDR,
+      params: BATCH_PARAMS,
+    }));
+    expect(method).toBe("create_single_rwa_vault_batch");
+    expect(String(args[0])).toBe(ADDR);
+    expectBatchVaultFields(args[1], BATCH_PARAMS);
+  });
+
+  it("getVaultBrief invokes get_vault_brief with the vault address", () => {
+    const { method, args } = invoked(client.getVaultBrief(ADDR));
+    expect(method).toBe("get_vault_brief");
+    expect(args.map(String)).toEqual([ADDR]);
+  });
+
+  it("getFactoryAdminOverview invokes get_factory_admin_overview without arguments", () => {
+    expect(invoked(client.getFactoryAdminOverview())).toEqual({
+      method: "get_factory_admin_overview",
+      args: [],
     });
   });
 
-  it("role management methods encode addresses and role variants", () => {
-    const grant = invoked(client.grantRole(ADDR, ADDR, "YieldOperator"));
-    expect(grant.method).toBe("grant_role");
-    expect(String(grant.args[0])).toBe(ADDR);
-    expect(String(grant.args[1])).toBe(ADDR);
-    expect(grant.args[2]).toEqual(["YieldOperator"]);
+  it("getDefaultsSnapshot invokes get_defaults_snapshot without arguments", () => {
+    expect(invoked(client.getDefaultsSnapshot())).toEqual({
+      method: "get_defaults_snapshot",
+      args: [],
+    });
+  });
 
-    const revoke = invoked(client.revokeRole(ADDR, ADDR, "TreasuryManager"));
-    expect(revoke.method).toBe("revoke_role");
-    expect(revoke.args[2]).toEqual(["TreasuryManager"]);
-
-    const has = invoked(client.hasRole(ADDR, "FullOperator"));
-    expect(has.method).toBe("has_role");
-    expect(String(has.args[0])).toBe(ADDR);
-    expect(has.args[1]).toEqual(["FullOperator"]);
+  it("getRegistryStats invokes get_registry_stats without arguments", () => {
+    expect(invoked(client.getRegistryStats())).toEqual({
+      method: "get_registry_stats",
+      args: [],
+    });
   });
 });

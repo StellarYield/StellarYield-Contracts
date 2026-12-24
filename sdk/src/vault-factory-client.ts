@@ -49,6 +49,17 @@ export class VaultFactoryClient {
     );
   }
 
+  createSingleRwaVaultBatch(input: {
+    caller: string;
+    params: BatchVaultParams;
+  }): SorobanOperation {
+    return this.c().call(
+      "create_single_rwa_vault_batch",
+      scAddress(input.caller),
+      encodeBatchVaultParams(input.params),
+    );
+  }
+
   batchCreateVaults(input: {
     caller: string;
     params: BatchVaultParams[];
@@ -222,38 +233,20 @@ export class VaultFactoryClient {
     return this.c().call("default_cooperator");
   }
 
-  listRecentVaults(limit: number): SorobanOperation {
-    return this.c().call("list_recent_vaults", nativeToScVal(limit, { type: "u32" }));
+  getVaultBrief(vault: string): SorobanOperation {
+    return this.c().call("get_vault_brief", scAddress(vault));
   }
 
-  listVaultsByType(vaultType: VaultType, offset: number, limit: number): SorobanOperation {
-    return this.c().call(
-      "list_vaults_by_type",
-      encodeEnumVariant(vaultType),
-      nativeToScVal(offset, { type: "u32" }),
-      nativeToScVal(limit, { type: "u32" }),
-    );
+  getFactoryAdminOverview(): SorobanOperation {
+    return this.c().call("get_factory_admin_overview");
   }
 
-  listVaultsByStatus(status: VaultStatus, offset: number, limit: number): SorobanOperation {
-    return this.c().call(
-      "list_vaults_by_status",
-      encodeEnumVariant(status),
-      nativeToScVal(offset, { type: "u32" }),
-      nativeToScVal(limit, { type: "u32" }),
-    );
+  getDefaultsSnapshot(): SorobanOperation {
+    return this.c().call("get_defaults_snapshot");
   }
 
-  grantRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
-    return this.c().call("grant_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
-  }
-
-  revokeRole(caller: string, addr: string, role: FactoryRole): SorobanOperation {
-    return this.c().call("revoke_role", scAddress(caller), scAddress(addr), encodeEnumVariant(role));
-  }
-
-  hasRole(addr: string, role: FactoryRole): SorobanOperation {
-    return this.c().call("has_role", scAddress(addr), encodeEnumVariant(role));
+  getRegistryStats(): SorobanOperation {
+    return this.c().call("get_registry_stats");
   }
 
   /** Low-level escape hatch for forward compatibility. */

@@ -101,3 +101,58 @@ describe("SingleRwaVaultClient epoch history views", () => {
     expect(pending.args.map(String)).toEqual([ADDR]);
   });
 });
+
+describe("SingleRwaVaultClient timelock actions", () => {
+  const client = new SingleRwaVaultClient(CONTRACT_ID);
+
+  it("proposeAction invokes propose_action with caller, actionType, and data", () => {
+    const data = new Uint8Array([1, 2, 3]);
+    const { method, args } = invoked(client.proposeAction(ADDR, "Upgrade", data));
+    expect(method).toBe("propose_action");
+    expect(String(args[0])).toBe(ADDR);
+    expect(args[1]).toEqual(["Upgrade"]);
+    expect(Array.from(args[2] as Uint8Array)).toEqual([1, 2, 3]);
+  });
+
+  it("executeAction invokes execute_action with caller and actionId", () => {
+    const { method, args } = invoked(client.executeAction(ADDR, 7));
+    expect(method).toBe("execute_action");
+    expect([String(args[0]), args[1]]).toEqual([ADDR, 7]);
+  });
+
+  it("cancelAction invokes cancel_action with caller and actionId", () => {
+    const { method, args } = invoked(client.cancelAction(ADDR, 7));
+    expect(method).toBe("cancel_action");
+    expect([String(args[0]), args[1]]).toEqual([ADDR, 7]);
+  });
+
+  it("getTimelockAction invokes get_timelock_action with actionId", () => {
+    expect(invoked(client.getTimelockAction(7))).toEqual({
+      method: "get_timelock_action",
+      args: [7],
+    });
+  });
+});
+
+describe("SingleRwaVaultClient transfer exemptions", () => {
+  const client = new SingleRwaVaultClient(CONTRACT_ID);
+
+  it("setTransferExempt invokes set_transfer_exempt with caller, address, and exempt", () => {
+    const { method, args } = invoked(client.setTransferExempt(ADDR, ADDR, true));
+    expect(method).toBe("set_transfer_exempt");
+    expect([String(args[0]), String(args[1]), args[2]]).toEqual([ADDR, ADDR, true]);
+  });
+
+  it("isTransferExempt invokes is_transfer_exempt with address", () => {
+    const { method, args } = invoked(client.isTransferExempt(ADDR));
+    expect(method).toBe("is_transfer_exempt");
+    expect(args.map(String)).toEqual([ADDR]);
+  });
+
+  it("getTransferExemptAddresses invokes get_transfer_exempt_addresses without arguments", () => {
+    expect(invoked(client.getTransferExemptAddresses())).toEqual({
+      method: "get_transfer_exempt_addresses",
+      args: [],
+    });
+  });
+});
